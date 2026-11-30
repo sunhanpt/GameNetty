@@ -1,5 +1,7 @@
 # GameNetty 资源管理与热更
 
+版本清单、资源选择和缓存实现见 [YooAsset 版本资源选择与增量更新](../YooAssetVersionAndIncrementalUpdate.md)。
+
 客户端使用 YooAsset 2.3.16 的 GameNetty 资源包。资源地址使用相对 Assets/HotUpdate 的路径，省略扩展名，例如 UI/Views/Camp、Audio/Steps 和 Scenes/Adventure。保留资源的 .meta，可以在移动文件后继续使用场景和预制体中的 GUID 引用。
 
 | 内容 | 目录 | 收集标签与分包 |
@@ -71,13 +73,14 @@ COSCLI 默认使用当前系统用户目录中的 .cos.yaml。也可以通过 -C
 
 使用 -BuildOnly 可仅构建资源。默认根据 ProjectVersion.txt 寻找团结 Hub 安装的编辑器；其他安装路径通过 -TuanjiePath 指定。构建日志位于 Logs/asset-release。
 
-如果在团结编辑器里用 Build Content 构建过，或需要重试一个已经生成的版本，可直接发布已有产物。BuildDirectory 填实际版本目录，可以先加 -WhatIf 检查目标和本地文件。
+团结 1.6 的微信子平台构建输出位于 `Unity/Bundles/MiniGame/GameNetty/<版本>`。编辑器菜单会识别当前微信子平台并选用 weixinCosRoot。如果用脚本发布已经生成的 MiniGame 包，先确认该包由微信子平台构建，再明确传入 COS 地址。可以先用 -WhatIf 检查目标和本地文件。
 
 ~~~powershell
-.\Publish-GameAssetsToCos.ps1 -BuildDirectory '.\Unity\Bundles\WeixinMiniGame\GameNetty\202611300001'
+$cosRoot = (Get-Content '.\Unity\Assets\Resources\GameAssetDelivery.json' -Raw | ConvertFrom-Json).weixinCosRoot
+.\Publish-GameAssetsToCos.ps1 -BuildDirectory '.\Unity\Bundles\MiniGame\GameNetty\202611300001' -CosRoot $cosRoot
 ~~~
 
-脚本使用构建平台对应的配置。如果版本目录已搬出 Build Content 输出目录，可通过 -CosRoot 指定该平台的资源地址。脚本按构建报告上传 Bundle 和该版本的清单，确认 COS 可以匿名读取清单和一个 Bundle 后，再更新 GameNetty.version。哈希命名的 Bundle 可以长时间缓存，版本指针禁止缓存。保留旧版本清单及其 Bundle，可让已启动的客户端继续读取旧版本。
+脚本按构建报告上传 Bundle 和该版本的清单，确认 COS 可以匿名读取清单和一个 Bundle 后，再更新 GameNetty.version。后续版本继续使用同一 COS 目录，版本号只出现在清单和校验文件的文件名中。Bundle 地址使用内容哈希，内容相同的 Bundle 可以复用已有缓存。微信小游戏跨进程复用取决于打包时的缓存设置和真机缓存命中。保留旧版本清单及其 Bundle，可让已启动的客户端继续读取旧版本。
 
 ### 在编辑器验证真实资源包
 

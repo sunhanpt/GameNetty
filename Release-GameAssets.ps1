@@ -12,8 +12,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Platform = 'WeixinMiniGame'
+$BuildTarget = 'MiniGame'
 $project = Join-Path $PSScriptRoot 'Unity'
-$outputDirectory = Join-Path $project "Bundles/$Platform/GameNetty/$Version"
+$outputDirectory = Join-Path $project "Bundles/$BuildTarget/GameNetty/$Version"
 $deliveryFile = Join-Path $project 'Assets/Resources/GameAssetDelivery.json'
 $cosRoot = (Get-Content -LiteralPath $deliveryFile -Raw | ConvertFrom-Json).weixinCosRoot
 if (-not $BuildOnly -and [string]::IsNullOrWhiteSpace($cosRoot)) {
@@ -58,7 +59,7 @@ $buildLog = Join-Path $logs "$Platform-$Version.log"
 $arguments = @(
     '-batchmode', '-nographics', '-quit',
     '-projectPath', ('"{0}"' -f $project),
-    '-buildTarget', $Platform, '-minigamesubplatform', 'weixin',
+    '-buildTarget', $BuildTarget, '-minigamesubplatform', 'weixin',
     '-executeMethod', 'GameNetty.Editor.GameNettyAssetBuild.Build',
     '-logFile', ('"{0}"' -f $buildLog)
 )

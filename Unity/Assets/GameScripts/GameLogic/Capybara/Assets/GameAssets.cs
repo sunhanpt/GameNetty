@@ -196,7 +196,7 @@ namespace CapybaraRebuild
             var settings = file == null ? new DeliverySettings() : JsonUtility.FromJson<DeliverySettings>(file.text)
                 ?? throw new InvalidOperationException("GameAssetDelivery.json 内容无效。");
             var remote = settings.CreateRemoteServices();
-#if UNITY_WEBGL || TUANJIE_WEIXINMINIGAME
+#if UNITY_WEBGL || TUANJIE_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
             preloadBeforeLoading = true;
             return new WebPlayModeParameters
             {
@@ -297,7 +297,7 @@ namespace CapybaraRebuild
             public IRemoteServices CreateRemoteServices()
             {
                 string mainCosRoot = cosRoot;
-#if TUANJIE_WEIXINMINIGAME
+#if MINIGAME_SUBPLATFORM_WEIXIN || TUANJIE_WEIXINMINIGAME
                 if (!string.IsNullOrWhiteSpace(weixinCosRoot))
                     mainCosRoot = weixinCosRoot;
 #endif

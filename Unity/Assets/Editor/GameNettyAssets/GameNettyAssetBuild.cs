@@ -18,6 +18,16 @@ namespace GameNetty.Editor
 
         internal static string NewVersion() => DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
 
+        internal static string GetReleasePlatform(BuildTarget target)
+        {
+            string platform = target.ToString();
+#if MINIGAME_SUBPLATFORM_WEIXIN
+            if (platform == "MiniGame")
+                return "WeixinMiniGame";
+#endif
+            return platform;
+        }
+
         internal static string BuildRelease()
         {
             string version = Environment.GetEnvironmentVariable("GAMENETTY_ASSET_VERSION");
@@ -27,8 +37,9 @@ namespace GameNetty.Editor
 
             BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
             string expectedTarget = Environment.GetEnvironmentVariable("GAMENETTY_EXPECTED_ASSET_TARGET");
-            if (!string.IsNullOrEmpty(expectedTarget) && target.ToString() != expectedTarget)
-                throw new InvalidOperationException($"需要构建 {expectedTarget}，当前团结平台为 {target}。");
+            string releasePlatform = GetReleasePlatform(target);
+            if (!string.IsNullOrEmpty(expectedTarget) && releasePlatform != expectedTarget)
+                throw new InvalidOperationException($"需要构建 {expectedTarget}，当前团结发布平台为 {releasePlatform}。");
 
             return BuildPackage(target, AssetBundleBuilderHelper.GetDefaultBuildOutputRoot(), version,
                 EBuildinFileCopyOption.ClearAndCopyAll);

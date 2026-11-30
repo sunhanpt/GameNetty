@@ -47,20 +47,21 @@ namespace GameNetty.Editor
             try
             {
                 BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
+                string platform = GameNettyAssetBuild.GetReleasePlatform(target);
                 string directory = GameNettyAssetBuild.BuildRelease();
                 string version = GameNettyAssetBuild.CheckPackage(directory, target);
                 string project = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
                 string workspace = Path.GetDirectoryName(project);
-                string destination = GetCosRoot(target);
+                string destination = GetCosRoot(platform);
                 if (string.IsNullOrWhiteSpace(destination))
                 {
                     EditorUtility.DisplayDialog("资源已构建",
-                        $"{target} / {version}\n当前平台未配置 COS 地址。\n{directory}", "确定");
+                        $"{platform} / {version}\n当前平台未配置 COS 地址。\n{directory}", "确定");
                     return;
                 }
 
                 if (!EditorUtility.DisplayDialog("确认发布到 COS",
-                    $"平台 {target}\n版本 {version}\n{destination}\n\n上传完成并通过读取校验后，将切换线上版本。",
+                    $"平台 {platform}\n版本 {version}\n{destination}\n\n上传完成并通过读取校验后，将切换线上版本。",
                     "上传并切换版本", "仅保留本地包"))
                     return;
 
@@ -70,14 +71,14 @@ namespace GameNetty.Editor
                 {
                     string logDirectory = Path.Combine(workspace, "Logs", "asset-release");
                     Directory.CreateDirectory(logDirectory);
-                    string log = Path.Combine(logDirectory, $"cos-{target}-{version}.log");
+                    string log = Path.Combine(logDirectory, $"cos-{platform}-{version}.log");
                     Debug.Log($"开始上传 YooAsset {version}。日志 {log}");
                     int exit = await Task.Run(() => Publish(workspace, directory, destination, log));
                     if (exit != 0)
                         throw new InvalidOperationException($"COS 发布未通过校验（退出码 {exit}）。详情见\n{log}");
 
-                    Debug.Log($"YooAsset {target} {version} 已发布，并通过线上版本校验。{log}");
-                    EditorUtility.DisplayDialog("发布完成", $"{target} / {version}\n{destination}", "确定");
+                    Debug.Log($"YooAsset {platform} {version} 已发布，并通过线上版本校验。{log}");
+                    EditorUtility.DisplayDialog("发布完成", $"{platform} / {version}\n{destination}", "确定");
                 }
                 finally
                 {
@@ -150,11 +151,11 @@ namespace GameNetty.Editor
             };
         }
 
-        private static string GetCosRoot(BuildTarget target)
+        private static string GetCosRoot(string platform)
         {
             var file = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/GameAssetDelivery.json");
             var settings = file == null ? null : JsonUtility.FromJson<CosSettings>(file.text);
-            string value = target.ToString() == "WeixinMiniGame" && !string.IsNullOrWhiteSpace(settings?.weixinCosRoot)
+            string value = platform == "WeixinMiniGame" && !string.IsNullOrWhiteSpace(settings?.weixinCosRoot)
                 ? settings.weixinCosRoot : settings?.cosRoot;
             if (string.IsNullOrWhiteSpace(value))
                 return null;

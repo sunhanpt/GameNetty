@@ -13,6 +13,9 @@ if ([string]::IsNullOrWhiteSpace($CosRoot)) {
     $deliveryPath = Join-Path $PSScriptRoot 'Unity/Assets/Resources/GameAssetDelivery.json'
     $delivery = Get-Content -LiteralPath $deliveryPath -Raw | ConvertFrom-Json
     $platform = Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $sourceDirectory))
+    if ($platform -ceq 'MiniGame') {
+        throw 'MiniGame output does not identify its subplatform. Pass -CosRoot for the intended subplatform, or publish through the Tuanjie editor menu.'
+    }
     if ($platform -ceq 'WeixinMiniGame' -and $delivery.weixinCosRoot) {
         $CosRoot = $delivery.weixinCosRoot
     } else {
