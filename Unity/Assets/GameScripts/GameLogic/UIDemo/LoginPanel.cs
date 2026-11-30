@@ -20,7 +20,7 @@ public class LoginPanel : MonoBehaviour
     private Button demoButton;
     private bool loggingIn;
     private UnityScene loginScene;
-    private UnityScene journeyScene;
+    private GameAssets.JourneyScene journeyScene;
     private GameObject[] hiddenRoots = Array.Empty<GameObject>();
 
     private void Start()
@@ -125,8 +125,20 @@ public class LoginPanel : MonoBehaviour
         feedback.color = AdventureUi.Muted;
         feedback.text = "正在连接服务器…";
         Scene root = Init.Root;
+        bool assetsReady = false;
+        bool openingJourney = false;
         try
         {
+            void ReportAssets(string status)
+            {
+                if (this != null) feedback.text = status;
+            }
+
+            if (frameworkDemo) await GameAssets.PrepareDemoAsync(ReportAssets);
+            else await GameAssets.PrepareJourneyAsync(ReportAssets);
+            if (this == null) return;
+            assetsReady = true;
+            feedback.text = "正在连接服务器…";
             await LoginHelper.Login(root, account.text.Trim(), string.Empty);
             if (this == null) return;
             feedback.text = "正在读取冒险进度…";
@@ -154,14 +166,20 @@ public class LoginPanel : MonoBehaviour
                     return;
                 }
                 if (this == null) return;
+                openingJourney = true;
                 await OpenJourney(catalog, snapshot, Send);
             }
             feedback.text = string.Empty;
         }
         catch (Exception error)
         {
-            root.RemoveComponent<ClientSenderComponent>();
-            if (this != null) ShowError("无法登录或读取进度。请确认服务端已启动，再试一次。");
+            if (assetsReady) root.RemoveComponent<ClientSenderComponent>();
+            if (this != null)
+            {
+                if (openingJourney) ShowError("无法打开旅程场景。请检查资源包后重试。");
+                else if (!assetsReady) ShowError("资源准备失败。请检查资源包或网络后重试。");
+                else ShowError("无法登录或读取进度。请确认服务端已启动，再试一次。");
+            }
             Debug.LogException(error);
         }
         finally
@@ -206,10 +224,9 @@ public class LoginPanel : MonoBehaviour
 
         try
         {
-            await SceneOperation(SceneManager.LoadSceneAsync("Adventure", LoadSceneMode.Additive));
-            journeyScene = SceneManager.GetSceneByName("Adventure");
-            SceneManager.SetActiveScene(journeyScene);
-            var screen = journeyScene.GetRootGameObjects().Select(root => root.GetComponentInChildren<AdventureScreen>())
+            journeyScene = await GameAssets.LoadJourneySceneAsync();
+            SceneManager.SetActiveScene(journeyScene.Scene);
+            var screen = journeyScene.Scene.GetRootGameObjects().Select(root => root.GetComponentInChildren<AdventureScreen>())
                 .FirstOrDefault(view => view != null);
             if (screen == null) throw new InvalidOperationException("Adventure scene has no AdventureScreen.");
             screen.Bind(catalog, snapshot, send, () => CloseJourney().Coroutine());
@@ -223,27 +240,30 @@ public class LoginPanel : MonoBehaviour
 
     private async ETTask CloseJourney()
     {
-        await RestoreLoginScene();
-        ReturnToLogin();
+        try
+        {
+            await RestoreLoginScene();
+        }
+        finally
+        {
+            ReturnToLogin();
+        }
     }
 
     private async Task RestoreLoginScene()
     {
         SceneManager.SetActiveScene(loginScene);
-        if (journeyScene.IsValid() && journeyScene.isLoaded)
-            await SceneOperation(SceneManager.UnloadSceneAsync(journeyScene));
-        foreach (var root in hiddenRoots)
-            if (root != null) root.SetActive(true);
-        hiddenRoots = Array.Empty<GameObject>();
-        journeyScene = default;
-    }
-
-    private static Task SceneOperation(AsyncOperation operation)
-    {
-        if (operation == null) throw new InvalidOperationException("Unity 无法切换旅程场景。");
-        var completed = new TaskCompletionSource<bool>();
-        operation.completed += _ => completed.TrySetResult(true);
-        return completed.Task;
+        try
+        {
+            if (journeyScene != null) await journeyScene.UnloadAsync();
+        }
+        finally
+        {
+            journeyScene = null;
+            foreach (var root in hiddenRoots)
+                if (root != null) root.SetActive(true);
+            hiddenRoots = Array.Empty<GameObject>();
+        }
     }
 
     private void ReturnToLogin()

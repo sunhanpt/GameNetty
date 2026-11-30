@@ -51,10 +51,11 @@ namespace CapybaraRebuild
         private static readonly Color Gold=Tint(0xF8CA75);
         private static readonly Color White=Tint(0xFFF8E8);
 
-        private void Awake()
+        private void InitializeView()
         {
-            accountFont=Resources.Load<Font>("Reference/AdventureFont");
-            font=Resources.Load<Font>("Reference/Magic")??accountFont;
+            if(world!=null) return;
+            accountFont=GameAssets.Load<Font>("Reference/AdventureFont");
+            font=GameAssets.Load<Font>("Reference/Magic")??accountFont;
             if(font==null)
             {
                 var family=new[]{"Microsoft YaHei","Microsoft JhengHei","PingFang SC","Noto Sans CJK SC","SimHei"}
@@ -70,20 +71,32 @@ namespace CapybaraRebuild
             Screen.orientation=ScreenOrientation.Portrait;
             LayoutPortrait();
             world=new WorldView(portrait,font);
-            steps=Resources.Load<AudioClip>("Audio/Steps");
-            impact=Resources.Load<AudioClip>("Audio/Impact");
-            victory=Resources.Load<AudioClip>("Audio/Victory");
+            steps=GameAssets.Load<AudioClip>("Audio/Steps");
+            impact=GameAssets.Load<AudioClip>("Audio/Impact");
+            victory=GameAssets.Load<AudioClip>("Audio/Victory");
         }
 
-        private void Start()
+        private async void Start()
         {
             if (game != null) return;
-            error = "请从 GameNetty 登录后进入旅程。";
-            Refresh();
+            try
+            {
+                await GameAssets.PrepareJourneyAsync();
+                if (this == null || game != null) return;
+                InitializeView();
+                if (world == null) return;
+                error = "请从 GameNetty 登录后进入旅程。";
+                Refresh();
+            }
+            catch (Exception exception)
+            {
+                if (this != null) Debug.LogException(exception, this);
+            }
         }
 
         private void Update()
         {
+            if(world==null) return;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             UpdateGmMenu();
 #endif
@@ -725,7 +738,7 @@ namespace CapybaraRebuild
         {
             if(!UiPrefabs.TryGetValue(path,out var prefab) || prefab==null)
             {
-                var asset=Resources.Load<GameObject>("UI/"+path);
+                var asset=GameAssets.Load<GameObject>("UI/"+path);
                 prefab=asset==null?null:asset.GetComponent<RectTransform>();
                 if(prefab==null) throw new InvalidOperationException("找不到 UI Prefab UI/"+path);
                 UiPrefabs[path]=prefab;

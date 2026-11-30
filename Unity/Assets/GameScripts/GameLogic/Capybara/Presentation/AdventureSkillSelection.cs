@@ -300,7 +300,7 @@ namespace CapybaraRebuild
         {
             if(!uiSprites.TryGetValue(resourcePath,out var sprite))
             {
-                sprite=Resources.Load<Sprite>(resourcePath);
+                sprite=GameAssets.Load<Sprite>(resourcePath);
                 if(sprite!=null) uiSprites.Add(resourcePath,sprite);
             }
             if(sprite==null) return;

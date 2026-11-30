@@ -6,7 +6,7 @@
 
 ## 每个模型需要的文件
 
-将模型 ID 代入目录 `Unity/Assets/Resources/EnemyRigs/<模型ID>/`。下表中的每个模型均已导入以下三个文件，共 **108** 个文件。模型 `260061`、`260207`、`266601` 和 `266701` 还导入了 `RigSettings.json`，用于指定皮肤或攻击动作。
+将模型 ID 代入目录 `Unity/Assets/HotUpdate/EnemyRigs/<模型ID>/`。下表中的每个模型均已导入以下三个文件，共 **108** 个文件。模型 `260061`、`260207`、`266601` 和 `266701` 还导入了 `RigSettings.json`，用于指定皮肤或攻击动作。
 
 | 文件名 | 用途 |
 | --- | --- |
@@ -57,4 +57,4 @@
 | `266601` | 配置未命名 | `309216` | 怪物编队、赛季副本 |
 | `266701` | 配置未命名 | `309316` | 怪物编队、赛季副本 |
 
-核对依据为 `Unity/Assets/Resources/GameData.json`、目标工程资源目录和源工程 `D:/REA/CapybaraGo-Unity/Assets/Resources`。
+核对依据为 `Unity/Assets/HotUpdate/Config/GameData.json`、目标工程资源目录和源工程 `D:/REA/CapybaraGo-Unity/Assets/Resources`。

@@ -64,11 +64,11 @@ namespace CapybaraRebuild
             if(modelId==220081) return Load("Mage");
             if(modelId<=0) return false;
             string path="EnemyRigs/"+modelId+"/";
-            var atlas=Resources.Load<Texture2D>(path+"RigAtlas");
+            var atlas=GameAssets.Load<Texture2D>(path+"RigAtlas");
             if(atlas==null) return false;
             try
             {
-                var settingsAsset=Resources.Load<TextAsset>(path+"RigSettings");
+                var settingsAsset=GameAssets.Load<TextAsset>(path+"RigSettings");
                 var settings=settingsAsset!=null?JsonUtility.FromJson<EnemyRigSettings>(settingsAsset.text):null;
                 live=new SpinePoseSource("Enemy",path,settings?.skin??(modelId==230031?"Hei":null),
                     attackClip:settings?.attack);
@@ -96,8 +96,8 @@ namespace CapybaraRebuild
             string path="SpineActors/"+name+"/";
             if(!Cache.TryGetValue(name,out rig))
             {
-                var data=Resources.Load<TextAsset>(path+"Rig");
-                var atlas=Resources.Load<Texture2D>(path+"RigAtlas");
+                var data=GameAssets.Load<TextAsset>(path+"Rig");
+                var atlas=GameAssets.Load<Texture2D>(path+"RigAtlas");
                 if(data==null || atlas==null) return false;
                 try
                 {
@@ -120,7 +120,7 @@ namespace CapybaraRebuild
         internal bool LoadEffect(string name)
         {
             string path="SpineActors/"+name+"/";
-            var atlas=Resources.Load<Texture2D>(path+"RigAtlas");
+            var atlas=GameAssets.Load<Texture2D>(path+"RigAtlas");
             if(atlas==null) return false;
             try
             {
@@ -143,8 +143,8 @@ namespace CapybaraRebuild
         internal bool LoadUiEffect(string name,string opening,string loop,float scale,string skin=null)
         {
             string path="SpineActors/"+name+"/";
-            var atlas=Resources.Load<Texture2D>(path+"RigAtlas");
-            var shader=Resources.Load<Shader>("Reference/AdventureVictory/SpinePremultiplied");
+            var atlas=GameAssets.Load<Texture2D>(path+"RigAtlas");
+            var shader=GameAssets.Load<Shader>("Reference/AdventureVictory/SpinePremultiplied");
             if(atlas==null || shader==null) return false;
             try
             {

@@ -1,3 +1,4 @@
+using CapybaraRebuild;
 using ET;
 using UnityEngine;
 using UnityEngine.UI;
@@ -40,8 +41,8 @@ public sealed class AdventureLandscapeView : MonoBehaviour
         view.companion = view.CreateActor("Companion", 0.17f, 38f);
         view.scout = view.CreateActor("Scout", 0.29f, 70f);
         view.opponent = view.CreateActor("Opponent", 0.73f, 70f);
-        view.scout.texture = Resources.Load<Texture2D>("Adventure/Scout");
-        view.companion.texture = Resources.Load<Texture2D>("Adventure/Interface/CompanionActor");
+        view.scout.texture = GameAssets.Load<Texture2D>("Adventure/Scout");
+        view.companion.texture = GameAssets.Load<Texture2D>("Adventure/Interface/CompanionActor");
         view.scoutHealth = CreateHealthBar(view.scout.rectTransform, new Color(0.41f, 0.79f, 0.53f));
         view.opponentHealth = CreateHealthBar(view.opponent.rectTransform, new Color(0.92f, 0.47f, 0.38f));
         return view;
@@ -57,7 +58,7 @@ public sealed class AdventureLandscapeView : MonoBehaviour
             LoadLayer(far);
             LoadLayer(middle);
             LoadLayer(terrain);
-            opponent.texture = Resources.Load<Texture2D>($"Adventure/{key}/Opponent");
+            opponent.texture = GameAssets.Load<Texture2D>($"Adventure/{key}/Opponent");
         }
         gameObject.SetActive(hasMap && far.texture != null);
         phase = nextPhase;
@@ -127,7 +128,7 @@ public sealed class AdventureLandscapeView : MonoBehaviour
 
     private void LoadLayer(RawImage layer)
     {
-        Texture2D texture = Resources.Load<Texture2D>($"Adventure/{resourceKey}/{layer.name}");
+        Texture2D texture = GameAssets.Load<Texture2D>($"Adventure/{resourceKey}/{layer.name}");
         layer.texture = texture;
         layer.enabled = texture != null;
         if (texture != null) texture.wrapMode = TextureWrapMode.Repeat;

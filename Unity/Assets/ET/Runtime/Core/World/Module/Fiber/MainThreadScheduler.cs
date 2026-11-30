@@ -1,5 +1,4 @@
-﻿using System.Collections.Concurrent;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Threading;
 
 namespace ET
@@ -13,7 +12,6 @@ namespace ET
 
         public MainThreadScheduler(FiberManager fiberManager)
         {
-            SynchronizationContext.SetSynchronizationContext(this.threadSynchronizationContext);
             this.fiberManager = fiberManager;
         }
 
@@ -25,79 +23,64 @@ namespace ET
 
         public void Update()
         {
-            SynchronizationContext.SetSynchronizationContext(this.threadSynchronizationContext);
-            this.threadSynchronizationContext.Update();
-            
-            int count = this.idQueue.Count;
-            while (count-- > 0)
-            {
-                if (!this.idQueue.TryDequeue(out int id))
-                {
-                    continue;
-                }
-
-                Fiber fiber = this.fiberManager.Get(id);
-                if (fiber == null)
-                {
-                    continue;
-                }
-                
-                if (fiber.IsDisposed)
-                {
-                    continue;
-                }
-                
-                Fiber.Instance = fiber;
-                SynchronizationContext.SetSynchronizationContext(fiber.ThreadSynchronizationContext);
-                fiber.Update();
-                Fiber.Instance = null;
-                
-                this.idQueue.Enqueue(id);
-            }
-            
-            // Fiber调度完成，要还原成默认的上下文，否则unity的回调会找不到正确的上下文
-            SynchronizationContext.SetSynchronizationContext(this.threadSynchronizationContext);
+            this.Tick(lateUpdate: false);
         }
 
         public void LateUpdate()
         {
-            int count = this.idQueue.Count;
-            while (count-- > 0)
-            {
-                if (!this.idQueue.TryDequeue(out int id))
-                {
-                    continue;
-                }
-
-                Fiber fiber = this.fiberManager.Get(id);
-                if (fiber == null)
-                {
-                    continue;
-                }
-
-                if (fiber.IsDisposed)
-                {
-                    continue;
-                }
-
-                Fiber.Instance = fiber;
-                SynchronizationContext.SetSynchronizationContext(fiber.ThreadSynchronizationContext);
-                fiber.LateUpdate();
-                Fiber.Instance = null;
-                
-                this.idQueue.Enqueue(id);
-            }
-
-            while (this.addIds.Count > 0)
-            {
-                this.addIds.TryDequeue(out int result);
-                this.idQueue.Enqueue(result);
-            }
-            
-            // Fiber调度完成，要还原成默认的上下文，否则unity的回调会找不到正确的上下文
-            SynchronizationContext.SetSynchronizationContext(this.threadSynchronizationContext);
+            this.Tick(lateUpdate: true);
         }
 
+        private void Tick(bool lateUpdate)
+        {
+            // Unity must retain its synchronization context between scheduler callbacks.
+            SynchronizationContext previousContext = SynchronizationContext.Current;
+            Fiber previousFiber = Fiber.Instance;
+            SynchronizationContext.SetSynchronizationContext(this.threadSynchronizationContext);
+            try
+            {
+                if (!lateUpdate)
+                {
+                    this.threadSynchronizationContext.Update();
+                }
+
+                int count = this.idQueue.Count;
+                while (count-- > 0 && this.idQueue.TryDequeue(out int id))
+                {
+                    Fiber fiber = this.fiberManager.Get(id);
+                    if (fiber == null || fiber.IsDisposed)
+                    {
+                        continue;
+                    }
+
+                    Fiber.Instance = fiber;
+                    SynchronizationContext.SetSynchronizationContext(fiber.ThreadSynchronizationContext);
+                    if (lateUpdate)
+                    {
+                        fiber.LateUpdate();
+                    }
+                    else
+                    {
+                        fiber.Update();
+                    }
+                    Fiber.Instance = previousFiber;
+                    this.idQueue.Enqueue(id);
+                }
+
+                if (lateUpdate)
+                {
+                    while (this.addIds.TryDequeue(out int id))
+                    {
+                        this.idQueue.Enqueue(id);
+                    }
+                }
+            }
+            finally
+            {
+                Fiber.Instance = previousFiber;
+                SynchronizationContext.SetSynchronizationContext(previousContext);
+            }
+        }
 
         public void Add(int fiberId = 0)
         {

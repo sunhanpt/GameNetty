@@ -1,4 +1,5 @@
 using System;
+using CapybaraRebuild;
 using System.Collections.Generic;
 using System.Text;
 using ET;
@@ -498,7 +499,7 @@ public sealed class AdventurePanel : MonoBehaviour
 
     private void ShowEmblem(string resourceName)
     {
-        emblem.texture = resourceName == null ? null : Resources.Load<Texture2D>($"Adventure/Interface/{resourceName}");
+        emblem.texture = resourceName == null ? null : GameAssets.Load<Texture2D>($"Adventure/Interface/{resourceName}");
         emblem.transform.parent.gameObject.SetActive(emblem.texture != null);
     }
 

@@ -142,8 +142,8 @@ namespace CapybaraRebuild
         {
             if(!textures.TryGetValue(name,out var value) || value==null)
             {
-                value=name.StartsWith("Map/",StringComparison.Ordinal) ? Resources.Load<Texture2D>(name) :
-                    Resources.Load<Texture2D>("Reference/"+name)??Resources.Load<Texture2D>("Art/"+name);
+                value=name.StartsWith("Map/",StringComparison.Ordinal) ? GameAssets.Load<Texture2D>(name) :
+                    GameAssets.Load<Texture2D>("Reference/"+name)??GameAssets.Load<Texture2D>("Art/"+name);
                 if(value!=null) textures[name]=value;
             }
             return value;
@@ -152,7 +152,7 @@ namespace CapybaraRebuild
         internal Sprite PillSprite()
         {
             if(pill!=null) return pill;
-            pill=Resources.Load<Sprite>("Reference/Pill");
+            pill=GameAssets.Load<Sprite>("Reference/Pill");
             return pill;
         }
 
@@ -160,7 +160,7 @@ namespace CapybaraRebuild
         {
             if(!mapTextures.TryGetValue(id,out var texture))
             {
-                texture=Resources.Load<Texture2D>("Map/"+id);
+                texture=GameAssets.Load<Texture2D>("Map/"+id);
                 mapTextures.Add(id,texture);
             }
             return texture;

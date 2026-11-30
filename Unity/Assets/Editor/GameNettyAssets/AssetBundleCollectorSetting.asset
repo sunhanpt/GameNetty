@@ -1,0 +1,354 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 185f6993d5150494d98da50e26cb1c25, type: 3}
+  m_Name: AssetBundleCollectorSetting
+  m_EditorClassIdentifier:
+  ShowPackageView: 1
+  ShowEditorAlias: 0
+  UniqueBundleName: 0
+  Packages:
+  - PackageName: GameNetty
+    PackageDesc:
+    EnableAddressable: 1
+    SupportExtensionless: 0
+    LocationToLower: 0
+    IncludeAssetGUID: 0
+    AutoCollectShaders: 1
+    IgnoreRuleName: NormalIgnoreRule
+    Groups:
+    - GroupName: Rules
+      GroupDesc:
+      AssetTags: journey;rules
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/Config/GameData.json
+        CollectorGUID: fcb82a358d2dc2a4aa2d1da22d4196cd
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Config/OfflineJourneyStops.json
+        CollectorGUID: 718c7247332b47c8a136432b2d09a270
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Config/JourneyEventModels.json
+        CollectorGUID: 98c2614bfe344932a6e9e02e802a11cd
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:
+    - GroupName: JourneyScene
+      GroupDesc:
+      AssetTags: scene
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/Scenes
+        CollectorGUID: a1515160c41a976ed44879d9923157d3
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackSeparately
+        FilterRuleName: CollectScene
+        AssetTags:
+        UserData:
+    - GroupName: UiPrefabs
+      GroupDesc:
+      AssetTags: journey;ui
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/UI
+        CollectorGUID: ade01ad2ed84c71e874f9eb0d43fe705
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:
+    - GroupName: UiArtwork
+      GroupDesc:
+      AssetTags: journey;ui
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/Reference/BattleJournal
+        CollectorGUID: fac8e005c2119355af9cae1a35c489fc
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags: sprite
+        UserData: sprite
+      - CollectPath: Assets/HotUpdate/Reference/BattleJournal
+        CollectorGUID: fac8e005c2119355af9cae1a35c489fc
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Reference/CampMenu
+        CollectorGUID: 5144101165199b67077eef0decdb8ce6
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags: sprite
+        UserData: sprite
+      - CollectPath: Assets/HotUpdate/Reference/CampMenu
+        CollectorGUID: 5144101165199b67077eef0decdb8ce6
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Reference/CampPages
+        CollectorGUID: 08382c4b2e4246abb918fb6a879b5348
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags: sprite
+        UserData: sprite
+      - CollectPath: Assets/HotUpdate/Reference/CampPages
+        CollectorGUID: 08382c4b2e4246abb918fb6a879b5348
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Reference/CampTalent
+        CollectorGUID: 89d16a51785147d297db070cb79181ad
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags: sprite
+        UserData: sprite
+      - CollectPath: Assets/HotUpdate/Reference/CampTalent
+        CollectorGUID: 89d16a51785147d297db070cb79181ad
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Reference/DamageStatistics
+        CollectorGUID: 40ffaf6ed1b5eac3d54b72637297d3df
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags: sprite
+        UserData: sprite
+      - CollectPath: Assets/HotUpdate/Reference/DamageStatistics
+        CollectorGUID: 40ffaf6ed1b5eac3d54b72637297d3df
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Reference/FortuneWheel
+        CollectorGUID: f4f4c85d97582e6722034bd686d892eb
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags: sprite
+        UserData: sprite
+      - CollectPath: Assets/HotUpdate/Reference/FortuneWheel
+        CollectorGUID: f4f4c85d97582e6722034bd686d892eb
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Reference/JourneyHud
+        CollectorGUID: 4b399e5df54d47b59b2173498c5f353e
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags: sprite
+        UserData: sprite
+      - CollectPath: Assets/HotUpdate/Reference/JourneyHud
+        CollectorGUID: 4b399e5df54d47b59b2173498c5f353e
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Reference/SkillUI
+        CollectorGUID: 0cc03f64ce7bd16525c1c8201c1c0926
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags: sprite
+        UserData: sprite
+      - CollectPath: Assets/HotUpdate/Reference/SkillUI
+        CollectorGUID: 0cc03f64ce7bd16525c1c8201c1c0926
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Reference/AdventureVictory
+        CollectorGUID: 17ed44bc99c528fdef05ef29b08a6fe2
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags: sprite
+        UserData: sprite
+      - CollectPath: Assets/HotUpdate/Reference/AdventureVictory
+        CollectorGUID: 17ed44bc99c528fdef05ef29b08a6fe2
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags:
+        UserData:
+    - GroupName: SharedArt
+      GroupDesc:
+      AssetTags: journey;art
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/Reference
+        CollectorGUID: 7792f18ad49addf459c581159d0df1dd
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags: sprite
+        UserData: sprite
+      - CollectPath: Assets/HotUpdate/Reference
+        CollectorGUID: 7792f18ad49addf459c581159d0df1dd
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Art
+        CollectorGUID: f29efb22d3465d943a58f943f75088b7
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:
+    - GroupName: Landscape
+      GroupDesc:
+      AssetTags: journey;map
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/Map
+        CollectorGUID: 1bd22f8b29134425ac8016baf5e17c34
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: GameMapPackRule
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Config/LandScenery.json
+        CollectorGUID: c69494c74abf4aa899a03d99ecfd50e7
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackSeparately
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:
+    - GroupName: EnemyModels
+      GroupDesc:
+      AssetTags: journey;enemy
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/EnemyRigs
+        CollectorGUID: 4277c76e62b546f19b8d83db79f54db4
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:
+    - GroupName: SpineActors
+      GroupDesc:
+      AssetTags: journey;actor
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/SpineActors
+        CollectorGUID: acde57bb163c1e44c78db74c29464fb4
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:
+    - GroupName: CombatEffects
+      GroupDesc:
+      AssetTags: journey;effect
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/Reference/CombatEffects
+        CollectorGUID: 4a2e6cd5a1424547884337b672bddfd4
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags: sprite
+        UserData: sprite
+      - CollectPath: Assets/HotUpdate/Reference/CombatEffects
+        CollectorGUID: 4a2e6cd5a1424547884337b672bddfd4
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: GameReferenceFilter
+        AssetTags:
+        UserData:
+    - GroupName: Audio
+      GroupDesc:
+      AssetTags: journey;audio
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/Audio
+        CollectorGUID: 3ca09e927ff5a1c41b21d1629d6a1d45
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:
+    - GroupName: FrameworkDemo
+      GroupDesc:
+      AssetTags: demo
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/Adventure
+        CollectorGUID: 7041a1512c6549b78cc8fec4b279cb77
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackDirectory
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:

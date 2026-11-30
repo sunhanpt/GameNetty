@@ -82,8 +82,8 @@ namespace CapybaraRebuild
                 size=cached.size;
                 return cached.data;
             }
-            var text=Resources.Load<TextAsset>(path+atlas);
-            var binary=Resources.Load<TextAsset>(key);
+            var text=GameAssets.Load<TextAsset>(path+atlas);
+            var binary=GameAssets.Load<TextAsset>(key);
             if(text==null || binary==null) throw new InvalidDataException($"Missing Spine assets: {path}");
             using var reader=new StringReader(text.text);
             using var stream=new MemoryStream(binary.bytes,false);

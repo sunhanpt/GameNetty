@@ -52,7 +52,7 @@ namespace CapybaraRebuild
             resource.CopyTo(buffer);
             return buffer.ToArray();
 #else
-            var asset = Resources.Load<TextAsset>(name);
+            var asset = GameAssets.Load<TextAsset>("Config/" + name);
             if (asset == null) throw new FileNotFoundException(name + ".json");
             return asset.bytes;
 #endif

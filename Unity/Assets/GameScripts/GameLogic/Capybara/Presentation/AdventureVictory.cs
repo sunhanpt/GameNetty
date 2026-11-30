@@ -62,7 +62,7 @@ namespace CapybaraRebuild
 
             if(lastResultSound!=run)
             {
-                var clip=Resources.Load<AudioClip>(run.won?"Audio/ChapterWin":"Audio/ChapterDefeat");
+                var clip=GameAssets.Load<AudioClip>(run.won?"Audio/ChapterWin":"Audio/ChapterDefeat");
                 if(clip!=null) audioSource.PlayOneShot(clip,run.won?.6f:.5f);
                 lastResultSound=run;
             }

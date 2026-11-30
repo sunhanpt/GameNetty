@@ -33,7 +33,7 @@ namespace CapybaraRebuild
         {
             if (landCatalog == null)
             {
-                var data = Resources.Load<TextAsset>("LandScenery");
+                var data = GameAssets.Load<TextAsset>("Config/LandScenery");
                 landCatalog = data != null ? JsonUtility.FromJson<LandSceneryCatalog>(data.text) : new LandSceneryCatalog();
             }
 

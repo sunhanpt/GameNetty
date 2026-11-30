@@ -25,13 +25,15 @@
 
 本地联调使用 `Start Server(Single Process).bat` 和 Unity 的 `Assets/Scenes/main.unity`。客户端的本机 Router 地址设置见 [登录流程](Docs/登录流程.md)。
 
+团结客户端的资源分组、构建菜单及 CDN 热更流程见 [YooAsset 资源管理](Docs/Capybara/YooAsset.md)。
+
 当前重写以 `D:\REA\CapybaraGo-Unity` 为源项目，采用 GameNetty 的客户端和服务端框架。[重写目标](Docs/迁移计划.md)
 
 「风灯旅记」的本地登录页按冒险账号载入存档，适用于本机联调。客户端默认隐藏 WebSocket SDK 的演示面板，Unity 编辑器和开发包运行时可按 `F8` 打开。
 
 冒险联调前先启动 MongoDB。Gate 通过当前区的 `StartZoneConfig` 连接数据库，将玩家 ID、冒险进度和结算保存到 `AdventureProgress`。用同一账号重新登录可恢复已保存的阶段和战报。
 
-营地可预览并选择「风铃栈道」和「潮汐渡口」。章节、地图与事件定义位于 `Config/Excel/GameConfig`。新增同规则章节时，将章节的 `MapId`、`EventId` 指向对应表项，再把 `Far.png`、`Middle.png`、`Terrain.png` 和 `Opponent.png` 放到 `Unity/Assets/Resources/Adventure/<ResourceKey>`，用 Luban 导出服务端数据。
+营地可预览并选择「风铃栈道」和「潮汐渡口」。章节、地图与事件定义位于 `Config/Excel/GameConfig`。新增同规则章节时，将章节的 `MapId`、`EventId` 指向对应表项，再把 `Far.png`、`Middle.png`、`Terrain.png` 和 `Opponent.png` 放到 `Unity/Assets/HotUpdate/Adventure/<ResourceKey>`，用 Luban 导出服务端数据。
 
 营地的「背包与装备」可用金币购买、穿戴、卸下和强化装备。武器和护具各可穿戴一件，属性在开启冒险时计入当局。装备价格、加成和强化上限由 `AdventureEquipmentConfigCategory` 对应的源表配置。
 

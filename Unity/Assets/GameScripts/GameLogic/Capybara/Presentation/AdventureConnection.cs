@@ -41,6 +41,7 @@ namespace CapybaraRebuild
         public void Bind(AdventureCatalog activeCatalog, AdventureReply snapshot,
             Func<AdventureCommand, long, string, Task<AdventureReply>> send, Action leave)
         {
+            InitializeView();
             if (world == null) throw new InvalidOperationException("Adventure scene is missing its serialized references.");
             catalog = activeCatalog;
             sendCommand = send;

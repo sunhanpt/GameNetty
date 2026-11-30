@@ -10,7 +10,7 @@ COPY Server/ Server/
 COPY Config/ Config/
 COPY Unity/Assets/GameScripts/GameProto/AdventureProtocol.cs Unity/Assets/GameScripts/GameProto/
 COPY Unity/Assets/GameScripts/GameLogic/Capybara/Rules/ Unity/Assets/GameScripts/GameLogic/Capybara/Rules/
-COPY Unity/Assets/Resources/GameData.json Unity/Assets/Resources/OfflineJourneyStops.json Unity/Assets/Resources/JourneyEventModels.json Unity/Assets/Resources/
+COPY Unity/Assets/HotUpdate/Config/GameData.json Unity/Assets/HotUpdate/Config/OfflineJourneyStops.json Unity/Assets/HotUpdate/Config/JourneyEventModels.json Unity/Assets/HotUpdate/Config/
 
 RUN dotnet restore Server/Server.sln \
     && dotnet build Server/Server.sln -c Release --no-restore
