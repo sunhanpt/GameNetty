@@ -1,0 +1,18 @@
+{
+  "version": "2.0",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "qcs": ["qcs::cam::anyone:anyone"]
+      },
+      "Action": [
+        "name/cos:GetObject",
+        "name/cos:HeadObject"
+      ],
+      "Resource": [
+        "qcs::cos:ap-beijing:uid/1435959426:gamecapibala-1435959426/gamenetty/WeixinMiniGame/*"
+      ]
+    }
+  ]
+}

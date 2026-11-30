@@ -17,8 +17,70 @@
 ## 构建和发布
 
 1. 在团结编辑器中切到要发布的平台，执行 **GameNetty → YooAsset → Build Content**。构建产物位于 Unity/Bundles/<平台>/GameNetty/<版本>，同一份资源会复制到 Unity/Assets/StreamingAssets/yoo/GameNetty，供首次构建 Player 使用。各平台分别构建。
-2. 保持 GameAssetDelivery.json 中的 cdnRoot 为空时，Player 使用构建时内置的资源。接入热更时，在构建 Player 前填入对应平台的 HTTPS 发布目录。可填写 fallbackCdnRoot 指向同版本的备用目录。
-3. 后续纯资源更新重新执行 **Build Content**。将所需的平台版本目录内容发布到该平台的 CDN 目录。先上传哈希命名的 Bundle 和版本化清单，最后覆盖 GameNetty 的 .version 文件。客户端下次启动并进入游戏时读取资源版本。原生端按入口标签下载缺少的包，WebGL 和微信小游戏分批异步预加载对应入口的资源。
+2. 构建 Player 前在 GameAssetDelivery.json 配置对应平台的 COS 目录。微信小游戏优先使用 weixinCosRoot，其余平台使用 cosRoot。未配置远程地址时使用内置资源。
+3. 后续纯资源更新重新执行 **Build Content**，按下方流程发布该平台的版本目录。客户端下次启动并进入游戏时读取资源版本。原生端按入口标签下载缺少的包，WebGL 和微信小游戏分批异步预加载对应入口的资源。
 4. 修改 GameData.json、OfflineJourneyStops.json 或 JourneyEventModels.json 时，资源包和 .NET 服务端需要用同一提交重新构建并一起发布。客户端进程会使用启动后加载的资源版本，已经打开的客户端需要重新启动才能使用新版本。
 
 命令行构建使用团结编辑器的 -executeMethod GameNetty.Editor.GameNettyAssetBuild.Build。可通过环境变量 GAMENETTY_ASSET_VERSION 指定版本，默认使用 UTC 时间生成版本号。
+
+## 腾讯云 COS 直连
+
+微信小游戏的 HTTPS 资源目录已写入 [GameAssetDelivery.json](../../Unity/Assets/Resources/GameAssetDelivery.json)。每个平台使用独立目录。可按需填写提供相同资源的 fallbackCosRoot。
+
+~~~json
+{
+  "cosRoot": "",
+  "weixinCosRoot": "https://gamecapibala-1435959426.cos.ap-beijing.myqcloud.com/gamenetty/WeixinMiniGame",
+  "fallbackCosRoot": ""
+}
+~~~
+
+- 在 COS 控制台打开 `gamecapibala-1435959426` 的 **权限管理 → Policy 权限设置 → 策略语法**。将 [CosPublicReadPolicy.json](CosPublicReadPolicy.json) 中的 Statement 合并到已有策略。如果当前没有策略，使用整个 JSON。该语句仅授予 `gamenetty/WeixinMiniGame/` 下对象的 GET 和 HEAD 权限。上传由发布账号执行。 [COS 授权策略使用指引](https://cloud.tencent.com/document/product/436/31923)
+- WebGL 页面与 COS 跨域时，在桶的 CORS 规则中允许实际页面来源发起 GET 和 HEAD。微信小游戏把 COS 的 HTTPS 域名填入 request 和 downloadFile 合法域名。 [COS 跨域规则](https://cloud.tencent.cn/document/product/436/13318) · [团结微信小游戏部署](https://docs.unity.cn/cn/tuanjiemanual/1.6/Manual/UploadWeixinMiniGame.html)
+- 在 CAM 控制台创建专用子用户，将 [CosPublisherCamPolicy.json](CosPublisherCamPolicy.json) 保存为自定义策略并关联到该用户，再在子用户的 API 密钥页新建密钥。策略允许 COSCLI 检索此桶，并在微信小游戏资源前缀下上传对象。 [CAM 子用户与策略](https://cloud.tencent.com/document/product/436/68280) · [COSCLI 上传权限](https://cloud.tencent.com/document/product/436/63669)
+
+### 发布机器初始化
+
+本机使用已校验的 COSCLI v1.0.9。在仓库根目录打开 PowerShell 执行以下命令。若换发布机器，可将 COSCLI 放入 PATH，或向发布脚本传入 -CosCliPath。
+
+~~~powershell
+& '.\Logs\cos-tools\coscli.exe' config init
+~~~
+
+| 配置项 | 值 |
+| --- | --- |
+| SecretId、SecretKey | CAM 子用户密钥，在本机交互输入 |
+| SessionToken | 子用户 API 密钥留空 |
+| Mode | SecretKey |
+| Bucket Name | gamecapibala-1435959426 |
+| Bucket Endpoint | cos.ap-beijing.myqcloud.com |
+| Bucket Alias | 可留空 |
+
+COSCLI 默认使用当前系统用户目录中的 .cos.yaml。也可以通过 -CosConfigPath 指向已有的专用配置文件，配置文件留在仓库外。 [COSCLI 安装与配置](https://cloud.tencent.com/document/product/436/63144)
+
+### 构建并发布
+
+日常更新可在团结编辑器选择 **GameNetty → YooAsset → Build and Upload to COS…**。菜单按当前构建目标生成资源包，检查版本、清单和 Bundle 哈希，再显示目标平台、版本和 COS 地址。选择 **上传并切换版本** 才会启动发布。选择 **仅保留本地包** 会保留本次构建。发布日志位于 `Logs/asset-release`，使用当前 Windows 用户的 COSCLI 配置。
+
+在团结编辑器里保存并关闭当前工程，避免批处理争用同一工程。以下命令依次启动团结、构建微信小游戏资源、验证输出，再调用 COS 发布脚本。首次发布前先确认目录读权限已应用。
+
+~~~powershell
+.\Release-GameAssets.ps1 -WhatIf
+.\Release-GameAssets.ps1
+~~~
+
+使用 -BuildOnly 可仅构建资源。默认根据 ProjectVersion.txt 寻找团结 Hub 安装的编辑器；其他安装路径通过 -TuanjiePath 指定。构建日志位于 Logs/asset-release。
+
+如果在团结编辑器里用 Build Content 构建过，或需要重试一个已经生成的版本，可直接发布已有产物。BuildDirectory 填实际版本目录，可以先加 -WhatIf 检查目标和本地文件。
+
+~~~powershell
+.\Publish-GameAssetsToCos.ps1 -BuildDirectory '.\Unity\Bundles\WeixinMiniGame\GameNetty\202611300001'
+~~~
+
+脚本使用构建平台对应的配置。如果版本目录已搬出 Build Content 输出目录，可通过 -CosRoot 指定该平台的资源地址。脚本按构建报告上传 Bundle 和该版本的清单，确认 COS 可以匿名读取清单和一个 Bundle 后，再更新 GameNetty.version。哈希命名的 Bundle 可以长时间缓存，版本指针禁止缓存。保留旧版本清单及其 Bundle，可让已启动的客户端继续读取旧版本。
+
+### 在编辑器验证真实资源包
+
+在编辑模式选择 **GameNetty → YooAsset → Build and Play Local Bundles**。它为编辑器所在系统构建 Standalone 资源包，输出到 `Unity/Library/GameNetty/LocalBundles`，检查文件大小及 Bundle 哈希，然后打开主场景进入 Play。控制台显示 `YooAsset 已加载本地资源包` 和实际版本后，可以继续登录验证场景、地图、UI 和动画。
+
+只想复测已有产物时选择 **Play Last Local Bundles**。普通 Play 使用编辑器模拟资源。实包测试使用本地文件，登录和玩法数据仍走当前配置的 GameNetty 服务器。微信小游戏的实际渲染与下载流程需用该平台的包在微信环境验收。

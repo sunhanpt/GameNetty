@@ -1,0 +1,213 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using CapybaraRebuild;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using YooAsset.Editor;
+using Process = System.Diagnostics.Process;
+using ProcessStartInfo = System.Diagnostics.ProcessStartInfo;
+
+namespace GameNetty.Editor
+{
+    internal static class GameNettyAssetMenus
+    {
+        private const string BuildMenu = "GameNetty/YooAsset/Build Content";
+        private const string UploadMenu = "GameNetty/YooAsset/Build and Upload to COS...";
+        private const string LocalBuildMenu = "GameNetty/YooAsset/Build and Play Local Bundles";
+        private const string LocalReplayMenu = "GameNetty/YooAsset/Play Last Local Bundles";
+        private const string MainScene = "Assets/Scenes/main.unity";
+        private static bool uploading;
+        private static string LastLocalBuildKey => $"GameNetty.YooAsset.LastLocalBuild:{Application.dataPath}";
+
+        private static BuildTarget HostTarget => Application.platform switch
+        {
+            RuntimePlatform.WindowsEditor => BuildTarget.StandaloneWindows64,
+            RuntimePlatform.OSXEditor => BuildTarget.StandaloneOSX,
+            RuntimePlatform.LinuxEditor => BuildTarget.StandaloneLinux64,
+            _ => BuildTarget.NoTarget
+        };
+
+        [MenuItem(BuildMenu, true)]
+        [MenuItem(UploadMenu, true)]
+        [MenuItem(LocalBuildMenu, true)]
+        private static bool CanWork() => !uploading && !EditorApplication.isCompiling &&
+            !EditorApplication.isPlayingOrWillChangePlaymode && !BuildPipeline.isBuildingPlayer;
+
+        [MenuItem(LocalReplayMenu, true)]
+        private static bool CanReplay() => CanWork() && Directory.Exists(EditorPrefs.GetString(LastLocalBuildKey, ""));
+
+        [MenuItem(UploadMenu)]
+        private static async void BuildAndUpload()
+        {
+            if (!CanWork())
+                return;
+
+            try
+            {
+                BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
+                string directory = GameNettyAssetBuild.BuildRelease();
+                string version = GameNettyAssetBuild.CheckPackage(directory, target);
+                string project = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+                string workspace = Path.GetDirectoryName(project);
+                string destination = GetCosRoot(target);
+                if (string.IsNullOrWhiteSpace(destination))
+                {
+                    EditorUtility.DisplayDialog("资源已构建",
+                        $"{target} / {version}\n当前平台未配置 COS 地址。\n{directory}", "确定");
+                    return;
+                }
+
+                if (!EditorUtility.DisplayDialog("确认发布到 COS",
+                    $"平台 {target}\n版本 {version}\n{destination}\n\n上传完成并通过读取校验后，将切换线上版本。",
+                    "上传并切换版本", "仅保留本地包"))
+                    return;
+
+                uploading = true;
+                EditorApplication.LockReloadAssemblies();
+                try
+                {
+                    string logDirectory = Path.Combine(workspace, "Logs", "asset-release");
+                    Directory.CreateDirectory(logDirectory);
+                    string log = Path.Combine(logDirectory, $"cos-{target}-{version}.log");
+                    Debug.Log($"开始上传 YooAsset {version}。日志 {log}");
+                    int exit = await Task.Run(() => Publish(workspace, directory, destination, log));
+                    if (exit != 0)
+                        throw new InvalidOperationException($"COS 发布未通过校验（退出码 {exit}）。详情见\n{log}");
+
+                    Debug.Log($"YooAsset {target} {version} 已发布，并通过线上版本校验。{log}");
+                    EditorUtility.DisplayDialog("发布完成", $"{target} / {version}\n{destination}", "确定");
+                }
+                finally
+                {
+                    uploading = false;
+                    EditorApplication.UnlockReloadAssemblies();
+                }
+            }
+            catch (Exception error)
+            {
+                ShowError("构建或发布失败", error);
+            }
+        }
+
+        [MenuItem(LocalBuildMenu)]
+        private static void BuildAndPlayLocal()
+        {
+            if (!CanWork() || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+
+            try
+            {
+                BuildTarget target = HostTarget;
+                if (target == BuildTarget.NoTarget || !BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target))
+                    throw new InvalidOperationException($"请先安装此编辑器对应的 Standalone 构建模块（{target}）。");
+
+                string project = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+                string output = Path.Combine(project, "Library", "GameNetty", "LocalBundles");
+                string directory = GameNettyAssetBuild.BuildPackage(target, output, GameNettyAssetBuild.NewVersion(),
+                    EBuildinFileCopyOption.None);
+                PlayLocal(directory);
+            }
+            catch (Exception error)
+            {
+                ShowError("本地资源验证失败", error);
+            }
+        }
+
+        [MenuItem(LocalReplayMenu)]
+        private static void PlayLastLocal()
+        {
+            if (!CanReplay() || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+
+            try
+            {
+                PlayLocal(EditorPrefs.GetString(LastLocalBuildKey, ""));
+            }
+            catch (Exception error)
+            {
+                ShowError("本地资源验证失败", error);
+            }
+        }
+
+        private static void PlayLocal(string directory)
+        {
+            GameNettyAssetBuild.CheckPackage(directory, HostTarget);
+            EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
+            EditorPrefs.SetString(LastLocalBuildKey, directory);
+            SessionState.SetString(GameAssets.EditorLocalPackageKey, directory);
+            EditorApplication.isPlaying = true;
+        }
+
+        [InitializeOnLoadMethod]
+        private static void RegisterPlayCleanup()
+        {
+            EditorApplication.playModeStateChanged += state =>
+            {
+                if (state == PlayModeStateChange.EnteredEditMode)
+                    SessionState.EraseString(GameAssets.EditorLocalPackageKey);
+            };
+        }
+
+        private static string GetCosRoot(BuildTarget target)
+        {
+            var file = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/Resources/GameAssetDelivery.json");
+            var settings = file == null ? null : JsonUtility.FromJson<CosSettings>(file.text);
+            string value = target.ToString() == "WeixinMiniGame" && !string.IsNullOrWhiteSpace(settings?.weixinCosRoot)
+                ? settings.weixinCosRoot : settings?.cosRoot;
+            if (string.IsNullOrWhiteSpace(value))
+                return null;
+            if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out Uri uri) || uri.Scheme != Uri.UriSchemeHttps ||
+                !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+                throw new InvalidOperationException("GameAssetDelivery.json 的 COS 地址无效。");
+            return uri.AbsoluteUri.TrimEnd('/');
+        }
+
+        private static int Publish(string workspace, string directory, string destination, string log)
+        {
+            string script = Path.Combine(workspace, "Publish-GameAssetsToCos.ps1");
+            var start = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{script}\" " +
+                    $"-BuildDirectory \"{Path.GetFullPath(directory)}\" -CosRoot \"{destination}\"",
+                WorkingDirectory = workspace,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            using var writer = new StreamWriter(log) { AutoFlush = true };
+            using var process = new Process { StartInfo = start };
+            void Record(string line)
+            {
+                if (line == null)
+                    return;
+                lock (writer)
+                    writer.WriteLine(line);
+            }
+            process.OutputDataReceived += (_, args) => Record(args.Data);
+            process.ErrorDataReceived += (_, args) => Record(args.Data);
+            if (!process.Start())
+                throw new InvalidOperationException($"无法启动 COS 发布脚本。{script}");
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            process.WaitForExit();
+            return process.ExitCode;
+        }
+
+        private static void ShowError(string title, Exception error)
+        {
+            Debug.LogException(error);
+            EditorUtility.DisplayDialog(title, error.Message, "确定");
+        }
+
+        [Serializable]
+        private sealed class CosSettings
+        {
+            public string cosRoot = "";
+            public string weixinCosRoot = "";
+        }
+    }
+}

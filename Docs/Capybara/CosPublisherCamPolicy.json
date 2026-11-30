@@ -1,0 +1,31 @@
+{
+  "version": "2.0",
+  "statement": [
+    {
+      "effect": "allow",
+      "action": [
+        "name/cos:HeadBucket",
+        "name/cos:GetBucket"
+      ],
+      "resource": [
+        "qcs::cos:ap-beijing:uid/1435959426:gamecapibala-1435959426/*"
+      ]
+    },
+    {
+      "effect": "allow",
+      "action": [
+        "name/cos:HeadObject",
+        "name/cos:PutObject",
+        "name/cos:InitiateMultipartUpload",
+        "name/cos:ListMultipartUploads",
+        "name/cos:ListParts",
+        "name/cos:UploadPart",
+        "name/cos:CompleteMultipartUpload",
+        "name/cos:AbortMultipartUpload"
+      ],
+      "resource": [
+        "qcs::cos:ap-beijing:uid/1435959426:gamecapibala-1435959426/gamenetty/WeixinMiniGame/*"
+      ]
+    }
+  ]
+}

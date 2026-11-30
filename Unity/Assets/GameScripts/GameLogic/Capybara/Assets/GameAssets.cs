@@ -6,6 +6,9 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using YooAsset;
 using Object = UnityEngine.Object;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace CapybaraRebuild
 {
@@ -24,6 +27,10 @@ namespace CapybaraRebuild
         private static Task demoPreparation;
         private static bool downloadBeforeLoading;
         private static bool preloadBeforeLoading;
+#if UNITY_EDITOR
+        public const string EditorLocalPackageKey = "GameNetty.YooAsset.LocalPackageForPlay";
+        private static string editorLocalPackage;
+#endif
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetState()
@@ -35,7 +42,29 @@ namespace CapybaraRebuild
             demoPreparation = null;
             downloadBeforeLoading = false;
             preloadBeforeLoading = false;
+#if UNITY_EDITOR
+            editorLocalPackage = SessionState.GetString(EditorLocalPackageKey, string.Empty);
+            SessionState.EraseString(EditorLocalPackageKey);
+#endif
         }
+
+#if UNITY_EDITOR
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static async void CheckLocalManifestOnPlay()
+        {
+            if (string.IsNullOrEmpty(editorLocalPackage))
+                return;
+
+            try
+            {
+                await Retryable(ref initialization, InitializeAsync);
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+            }
+        }
+#endif
 
         public static Task PrepareJourneyAsync(Action<string> report = null) =>
             Retryable(ref journeyPreparation, () => PrepareAsync(JourneyTags, "journey", report));
@@ -123,14 +152,40 @@ namespace CapybaraRebuild
             if (package.InitializeStatus != EOperationStatus.Succeed)
                 await CheckAsync(package.InitializeAsync(CreateParameters()));
 
-            var version = package.RequestPackageVersionAsync(appendTimeTicks: downloadBeforeLoading || preloadBeforeLoading);
+            bool appendTimeTicks = downloadBeforeLoading || preloadBeforeLoading;
+#if UNITY_EDITOR
+            appendTimeTicks &= string.IsNullOrEmpty(editorLocalPackage);
+#endif
+            var version = package.RequestPackageVersionAsync(appendTimeTicks);
             await CheckAsync(version);
             await CheckAsync(package.UpdatePackageManifestAsync(version.PackageVersion));
+#if UNITY_EDITOR
+            if (!string.IsNullOrEmpty(editorLocalPackage))
+                Debug.Log($"YooAsset 已加载本地资源包 {version.PackageVersion}。{editorLocalPackage}");
+#endif
         }
 
         private static InitializeParameters CreateParameters()
         {
 #if UNITY_EDITOR
+            if (!string.IsNullOrEmpty(editorLocalPackage))
+            {
+#if UNITY_WEBGL
+                // The Editor can be compiled with the Weixin or WebGL target selected.
+                preloadBeforeLoading = true;
+                return new WebPlayModeParameters
+                {
+                    BundleLoadingMaxConcurrency = 6,
+                    WebRemoteFileSystemParameters = FileSystemParameters.CreateDefaultWebRemoteFileSystemParameters(
+                        new EditorBundleFiles(editorLocalPackage), disableUnityWebCache: true)
+                };
+#else
+                var localFiles = FileSystemParameters.CreateDefaultBuildinFileSystemParameters(packageRoot: editorLocalPackage);
+                localFiles.AddParameter(FileSystemParametersDefine.DISABLE_CATALOG_FILE, true);
+                return new OfflinePlayModeParameters { BuildinFileSystemParameters = localFiles };
+#endif
+            }
+
             var simulation = EditorSimulateModeHelper.SimulateBuild(PackageName);
             return new EditorSimulateModeParameters
             {
@@ -140,7 +195,7 @@ namespace CapybaraRebuild
             var file = Resources.Load<TextAsset>("GameAssetDelivery");
             var settings = file == null ? new DeliverySettings() : JsonUtility.FromJson<DeliverySettings>(file.text)
                 ?? throw new InvalidOperationException("GameAssetDelivery.json 内容无效。");
-            var remote = string.IsNullOrWhiteSpace(settings.cdnRoot) ? null : new RemoteServices(settings);
+            var remote = settings.CreateRemoteServices();
 #if UNITY_WEBGL || TUANJIE_WEIXINMINIGAME
             preloadBeforeLoading = true;
             return new WebPlayModeParameters
@@ -217,11 +272,41 @@ namespace CapybaraRebuild
                 throw new InvalidOperationException(operation.Error);
         }
 
+#if UNITY_EDITOR && UNITY_WEBGL
+        private sealed class EditorBundleFiles : IRemoteServices
+        {
+            private readonly Uri root;
+
+            public EditorBundleFiles(string directory) =>
+                root = new Uri(Path.GetFullPath(directory) + Path.DirectorySeparatorChar);
+
+            public string GetRemoteMainURL(string fileName) => new Uri(root, Uri.EscapeDataString(fileName)).AbsoluteUri;
+            public string GetRemoteFallbackURL(string fileName) => GetRemoteMainURL(fileName);
+        }
+#endif
+
         [Serializable]
         private sealed class DeliverySettings
         {
+            public string cosRoot = "";
+            public string weixinCosRoot = "";
+            public string fallbackCosRoot = "";
             public string cdnRoot = "";
             public string fallbackCdnRoot = "";
+
+            public IRemoteServices CreateRemoteServices()
+            {
+                string mainCosRoot = cosRoot;
+#if TUANJIE_WEIXINMINIGAME
+                if (!string.IsNullOrWhiteSpace(weixinCosRoot))
+                    mainCosRoot = weixinCosRoot;
+#endif
+                if (!string.IsNullOrWhiteSpace(mainCosRoot))
+                    return new RemoteServices(mainCosRoot, fallbackCosRoot, httpsOnly: true);
+                if (!string.IsNullOrWhiteSpace(cdnRoot))
+                    return new RemoteServices(cdnRoot, fallbackCdnRoot, httpsOnly: false);
+                return null;
+            }
         }
 
         private sealed class RemoteServices : IRemoteServices
@@ -229,21 +314,22 @@ namespace CapybaraRebuild
             private readonly string root;
             private readonly string fallback;
 
-            public RemoteServices(DeliverySettings settings)
+            public RemoteServices(string mainRoot, string fallbackRoot, bool httpsOnly)
             {
-                root = ValidateRoot(settings.cdnRoot);
-                fallback = string.IsNullOrWhiteSpace(settings.fallbackCdnRoot) ? root : ValidateRoot(settings.fallbackCdnRoot);
+                root = ValidateRoot(mainRoot, httpsOnly);
+                fallback = string.IsNullOrWhiteSpace(fallbackRoot) ? root : ValidateRoot(fallbackRoot, httpsOnly);
             }
 
             public string GetRemoteMainURL(string fileName) => root + "/" + fileName;
             public string GetRemoteFallbackURL(string fileName) => fallback + "/" + fileName;
 
-            private static string ValidateRoot(string value)
+            private static string ValidateRoot(string value, bool httpsOnly)
             {
                 if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out Uri uri) ||
-                    (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+                    (uri.Scheme != Uri.UriSchemeHttps && (httpsOnly || uri.Scheme != Uri.UriSchemeHttp)) ||
+                    string.IsNullOrEmpty(uri.Host) || !string.IsNullOrEmpty(uri.UserInfo) ||
                     !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
-                    throw new InvalidOperationException($"无效的资源服务器目录 {value}。");
+                    throw new InvalidOperationException(httpsOnly ? "COS 资源目录必须是有效的 HTTPS 地址。" : "无效的资源服务器目录。");
                 return uri.AbsoluteUri.TrimEnd('/');
             }
         }
