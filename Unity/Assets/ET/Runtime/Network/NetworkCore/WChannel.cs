@@ -16,12 +16,12 @@ namespace ET
 
         private Queue<MemoryBuffer> waitSend = new();
         
-        public WChannel(long id, IPEndPoint ipEndPoint, WService service)
+        public WChannel(long id, IPEndPoint ipEndPoint, WService service, string webSocketUrl = null)
         {
             this.Service = service;
             this.Id = id;
             
-            wsTemp = new WebSocket($"ws://{ipEndPoint}");
+            wsTemp = new WebSocket(webSocketUrl ?? $"ws://{ipEndPoint}");
 
             this.RemoteAddress = ipEndPoint;
 

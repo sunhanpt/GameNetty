@@ -201,7 +201,13 @@ namespace CapybaraRebuild
             return new WebPlayModeParameters
             {
                 BundleLoadingMaxConcurrency = 6,
+#if MINIGAME_SUBPLATFORM_WEIXIN || TUANJIE_WEIXINMINIGAME
+                // The Weixin export serves YooAsset bundles from COS and omits StreamingAssets.
+                WebServerFileSystemParameters = remote == null ?
+                    FileSystemParameters.CreateDefaultWebServerFileSystemParameters() : null,
+#else
                 WebServerFileSystemParameters = FileSystemParameters.CreateDefaultWebServerFileSystemParameters(),
+#endif
                 WebRemoteFileSystemParameters = remote == null ? null :
                     FileSystemParameters.CreateDefaultWebRemoteFileSystemParameters(remote)
             };

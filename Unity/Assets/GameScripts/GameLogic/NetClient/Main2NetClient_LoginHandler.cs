@@ -27,7 +27,7 @@ namespace GameScripts.GameLogic
             root.RemoveComponent<NetWSComponent>();
 
             string routerHost = GetRouterHost();
-            Log.Info($"login http {routerHost}:{ConstValue.RouterHttpPort}");
+            Log.Info($"login RouterManager {routerHost}");
             RouterAddressComponent routerAddressComponent =
                     root.AddComponent<RouterAddressComponent, string, int>(routerHost, ConstValue.RouterHttpPort);
             await routerAddressComponent.Init();
@@ -36,12 +36,9 @@ namespace GameScripts.GameLogic
             NetWSComponent netWs = root.AddComponent<NetWSComponent>();
 
             IPEndPoint innerRealm = routerAddressComponent.GetRealmAddress(account);
-            IPAddress routerIp = routerAddressComponent.RouterManagerIPAddress;
-            IPEndPoint realmAddress = new IPEndPoint(routerIp, innerRealm.Port);
-            Log.Info($"login websocket realm {realmAddress} info={JsonHelper.ToJson(routerAddressComponent.Info)}");
 
             R2C_Login r2CLogin;
-            using (Session session = netWs.Create(realmAddress))
+            using (Session session = CreateLoginSession(netWs, routerAddressComponent, innerRealm))
             {
                 await WaitWebsocketAsync(root);
                 C2R_Login c2RLogin = C2R_Login.Create();
@@ -51,10 +48,7 @@ namespace GameScripts.GameLogic
             }
 
             IPEndPoint innerGate = NetworkHelper.ToIPEndPoint(r2CLogin.Address);
-            IPEndPoint gateAddress = new IPEndPoint(routerIp, innerGate.Port);
-            Log.Info($"login websocket gate {gateAddress} (server returned {r2CLogin.Address})");
-
-            Session gateSession = netWs.Create(gateAddress);
+            Session gateSession = CreateLoginSession(netWs, routerAddressComponent, innerGate);
             await WaitWebsocketAsync(root);
             gateSession.AddComponent<ClientSessionErrorComponent>();
             root.AddComponent<SessionComponent>().Session = gateSession;
@@ -72,6 +66,16 @@ namespace GameScripts.GameLogic
             response.PlayerId = g2CLoginGate.PlayerId;
             Log.Info("登陆gate成功!");
             await ETTask.CompletedTask;
+        }
+
+        private static Session CreateLoginSession(NetWSComponent netWs, RouterAddressComponent router, IPEndPoint innerAddress)
+        {
+            string webSocketUrl = router.GetLoginWebSocketUrl(innerAddress.Port);
+            IPEndPoint address = webSocketUrl == null
+                ? new IPEndPoint(router.RouterManagerIPAddress, innerAddress.Port)
+                : innerAddress;
+            Log.Info($"login websocket {webSocketUrl ?? address.ToString()}");
+            return netWs.Create(address, webSocketUrl);
         }
 
         private static string GetRouterHost()

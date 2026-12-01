@@ -1,0 +1,22 @@
+{$GAMENETTY_DOMAIN} {
+	handle /get_router {
+		reverse_proxy 127.0.0.1:30300
+	}
+
+	handle /ws/30002 {
+		rewrite * /
+		reverse_proxy 127.0.0.1:30002
+	}
+
+	handle /ws/30003 {
+		rewrite * /
+		reverse_proxy 127.0.0.1:30003
+	}
+
+	handle /ws/30004 {
+		rewrite * /
+		reverse_proxy 127.0.0.1:30004
+	}
+
+	respond 404
+}

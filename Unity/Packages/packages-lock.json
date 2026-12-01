@@ -1,11 +1,14 @@
 {
   "dependencies": {
-    "com.code-philosophy.hybridclr": {
-      "version": "https://gitee.com/focus-creative-games/hybridclr_unity.git",
+    "cn.tuanjie.wx-uploader": {
+      "version": "0.1.4",
       "depth": 0,
-      "source": "git",
-      "dependencies": {},
-      "hash": "95922aec1ed8eb385caa68b7662e9caa9f9685c6"
+      "source": "registry",
+      "dependencies": {
+        "com.unity.nuget.mono-cecil": "1.10.1",
+        "com.unity.nuget.newtonsoft-json": "3.2.1"
+      },
+      "url": "https://packages.tuanjie.cn"
     },
     "com.cysharp.memorypack": {
       "version": "https://gitee.com/game-for-all_0/MemoryPack.git?path=src/MemoryPack.Unity/Assets/Plugins/MemoryPack",
@@ -13,6 +16,13 @@
       "source": "git",
       "dependencies": {},
       "hash": "286a8caeacca6c0414b944a5ed01647a10435ec5"
+    },
+    "com.qq.weixin.minigame": {
+      "version": "https://gitee.com/wechat-minigame/minigame-tuanjie-transform-sdk.git#v0.1.18",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "4443e5a9bcf800118f7c3e10a7750e804ed3121b"
     },
     "com.tuyoogame.yooasset": {
       "version": "https://github.com/tuyoogame/YooAsset.git?path=Assets/YooAsset#2.3.16",
@@ -81,6 +91,13 @@
       "dependencies": {},
       "url": "https://packages.tuanjie.cn"
     },
+    "com.unity.nuget.mono-cecil": {
+      "version": "1.11.4",
+      "depth": 1,
+      "source": "registry",
+      "dependencies": {},
+      "url": "https://packages.tuanjie.cn"
+    },
     "com.unity.nuget.newtonsoft-json": {
       "version": "3.2.1",
       "depth": 0,
@@ -120,9 +137,9 @@
       "depth": 0,
       "source": "registry",
       "dependencies": {
-        "com.unity.modules.audio": "1.0.0",
         "com.unity.modules.director": "1.0.0",
         "com.unity.modules.animation": "1.0.0",
+        "com.unity.modules.audio": "1.0.0",
         "com.unity.modules.particlesystem": "1.0.0"
       },
       "url": "https://packages.tuanjie.cn"

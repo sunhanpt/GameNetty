@@ -4,7 +4,9 @@ param(
     [string] $BuildDirectory,
     [string] $CosRoot,
     [string] $CosCliPath,
-    [string] $CosConfigPath
+    [string] $CosConfigPath,
+    [string] $LogPath,
+    [switch] $EmitProgressEvents
 )
 
 $ErrorActionPreference = 'Stop'
@@ -73,56 +75,144 @@ if (-not $PSCmdlet.ShouldProcess($publicRoot, "Publish GameNetty $version ($(@($
     return
 }
 
-if ([string]::IsNullOrWhiteSpace($CosCliPath)) {
-    $localCli = Join-Path $PSScriptRoot 'Logs/cos-tools/coscli.exe'
-    $CosCliPath = if (Test-Path -LiteralPath $localCli -PathType Leaf) { $localCli } else { 'coscli' }
+if ([string]::IsNullOrWhiteSpace($LogPath)) {
+    $stamp = [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmssfff')
+    $LogPath = Join-Path $PSScriptRoot "Logs/asset-release/cos-$version-$stamp-$PID.log"
 }
-$cli = Get-Command $CosCliPath -CommandType Application -ErrorAction Stop
-$options = @('--init-skip', '--endpoint', $endpoint)
-if ($CosConfigPath) {
-    $options += @('--config-path', (Resolve-Path -LiteralPath $CosConfigPath).Path)
+$LogPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LogPath)
+$logDirectory = [IO.Path]::GetDirectoryName($LogPath)
+$nativeLogDirectory = Join-Path $logDirectory ([IO.Path]::GetFileNameWithoutExtension($LogPath) + '-coscli')
+$logWriter = $null
+$upload = [pscustomobject] @{
+    TotalFiles = @($bundles).Count + 3
+    TotalBytes = [long] (($bundles | Measure-Object -Property Length -Sum).Sum) +
+        $manifestFile.Length + $hashFile.Length + $versionFile.Length
+    CompletedFiles = 0
+    CompletedBytes = [long] 0
+}
+
+function Write-PublishLog {
+    param([string] $Message)
+
+    $ErrorActionPreference = 'Stop'
+    $line = '{0:yyyy-MM-dd HH:mm:ss.fff zzz} {1}' -f [DateTimeOffset]::Now, $Message
+    if ($EmitProgressEvents) {
+        [Console]::WriteLine($line)
+    } else {
+        $logWriter.WriteLine($line)
+    }
+}
+
+function Report-PublishProgress {
+    param([string] $Step, [switch] $Verified)
+
+    $percent = if ($Verified) { 100 } else {
+        [int] [Math]::Min(99, [Math]::Floor(100.0 * $upload.CompletedBytes / $upload.TotalBytes))
+    }
+    $detail = '{0} | {1}/{2} files | {3:N2}/{4:N2} MiB' -f $Step,
+        $upload.CompletedFiles, $upload.TotalFiles, ($upload.CompletedBytes / 1MB), ($upload.TotalBytes / 1MB)
+    Write-PublishLog "[$percent%] $detail"
+    if ($EmitProgressEvents) {
+        $eventLine = @{ percent = $percent; detail = $detail } | ConvertTo-Json -Compress
+        [Console]::WriteLine("GAMENETTY_COS_PROGRESS $eventLine")
+    } else {
+        Write-Progress -Id 1 -Activity "Publish GameNetty $version to COS" -Status $detail -PercentComplete $percent
+    }
 }
 
 function Send-CosObject {
     param([System.IO.FileInfo] $File, [string] $CacheControl)
 
-    & $cli.Source cp $File.FullName "$objectRoot/$($File.Name)" @options --meta "Cache-Control:$CacheControl"
-    if ($LASTEXITCODE -ne 0) {
-        throw "COS upload failed for $($File.Name) (exit $LASTEXITCODE)."
+    Report-PublishProgress "Uploading $($File.Name)"
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    # Windows PowerShell wraps native stderr as ErrorRecord, including normal CLI output.
+    $ErrorActionPreference = 'Continue'
+    $PSNativeCommandUseErrorActionPreference = $false
+    $global:LASTEXITCODE = $null
+    & $cli.Source cp $File.FullName "$objectRoot/$($File.Name)" @options --meta "Cache-Control:$CacheControl" 2>&1 |
+        ForEach-Object { Write-PublishLog "COSCLI $_" }
+    $exitCode = $global:LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($null -eq $exitCode) {
+        throw "COS upload failed for $($File.Name). COSCLI did not return an exit code."
     }
+    if ($exitCode -ne 0) {
+        throw "COS upload failed for $($File.Name) (exit $exitCode)."
+    }
+    $upload.CompletedFiles++
+    $upload.CompletedBytes += $File.Length
+    Report-PublishProgress ("Uploaded {0} ({1:N1} s)" -f $File.Name, $timer.Elapsed.TotalSeconds)
 }
 
-foreach ($bundle in $bundles) {
-    Send-CosObject $bundle 'public,max-age=31536000,immutable'
-}
-Send-CosObject $manifestFile 'no-cache'
-Send-CosObject $hashFile 'no-cache'
+try {
+    [IO.Directory]::CreateDirectory($nativeLogDirectory) | Out-Null
+    if (-not $EmitProgressEvents) {
+        $logWriter = [IO.StreamWriter]::new($LogPath, $true, [Text.UTF8Encoding]::new($false))
+        $logWriter.AutoFlush = $true
+        Write-Host "Upload log: $LogPath"
+    }
+    Write-PublishLog "Publishing GameNetty $version from $sourceDirectory to $publicRoot"
+    Write-PublishLog "COSCLI diagnostic logs: $nativeLogDirectory"
+    Report-PublishProgress 'Preparing upload'
 
-foreach ($file in @($manifestFile, $hashFile, @($bundles)[0])) {
-    $url = "$publicRoot/$($file.Name)"
+    if ([string]::IsNullOrWhiteSpace($CosCliPath)) {
+        $localCli = Join-Path $PSScriptRoot 'Logs/cos-tools/coscli.exe'
+        $CosCliPath = if (Test-Path -LiteralPath $localCli -PathType Leaf) { $localCli } else { 'coscli' }
+    }
+    $cli = Get-Command $CosCliPath -CommandType Application -ErrorAction Stop
+    $options = @('--init-skip', '--endpoint', $endpoint,
+        '--process-log-path', $nativeLogDirectory, '--fail-output-path', $nativeLogDirectory)
+    if ($CosConfigPath) {
+        $options += @('--config-path', (Resolve-Path -LiteralPath $CosConfigPath).Path)
+    }
+
+    foreach ($bundle in $bundles) {
+        Send-CosObject $bundle 'public,max-age=31536000,immutable'
+    }
+    Send-CosObject $manifestFile 'no-cache'
+    Send-CosObject $hashFile 'no-cache'
+
+    foreach ($file in @($manifestFile, $hashFile, @($bundles)[0])) {
+        $url = "$publicRoot/$($file.Name)"
+        Report-PublishProgress "Checking public access for $($file.Name)"
+        try {
+            $response = Invoke-WebRequest -Uri $url -Method Head -TimeoutSec 30 -MaximumRedirection 0 -UseBasicParsing
+            if ([long] @($response.Headers['Content-Length'])[0] -ne $file.Length) {
+                throw 'COS returned a different object length.'
+            }
+            Write-PublishLog "Verified public access to $url"
+        } catch {
+            throw "Anonymous COS read failed for $url. GameNetty.version has not been updated. $($_.Exception.Message)"
+        }
+    }
+
+    Send-CosObject $versionFile 'no-cache,no-store,max-age=0'
+    $versionUrl = "$publicRoot/GameNetty.version"
+    Report-PublishProgress 'Verifying the published version'
     try {
-        $response = Invoke-WebRequest -Uri $url -Method Head -TimeoutSec 30 -MaximumRedirection 0 -UseBasicParsing
-        if ([long] @($response.Headers['Content-Length'])[0] -ne $file.Length) {
-            throw 'COS returned a different object length.'
+        $probe = "$($versionUrl)?t=$([DateTime]::UtcNow.Ticks)"
+        $published = (Invoke-WebRequest -Uri $probe -TimeoutSec 30 -MaximumRedirection 0 -UseBasicParsing).Content
+        if ($published -is [byte[]]) {
+            $published = [Text.Encoding]::UTF8.GetString($published)
+        }
+        if ($published.Trim() -cne $version) {
+            throw "Remote version does not match $version."
         }
     } catch {
-        throw "Anonymous COS read failed for $url. GameNetty.version has not been updated. $($_.Exception.Message)"
+        throw "Version object was uploaded, but anonymous verification failed at $versionUrl. $($_.Exception.Message)"
     }
-}
 
-Send-CosObject $versionFile 'no-cache,no-store,max-age=0'
-$versionUrl = "$publicRoot/GameNetty.version"
-try {
-    $probe = "$($versionUrl)?t=$([DateTime]::UtcNow.Ticks)"
-    $published = (Invoke-WebRequest -Uri $probe -TimeoutSec 30 -MaximumRedirection 0 -UseBasicParsing).Content
-    if ($published -is [byte[]]) {
-        $published = [Text.Encoding]::UTF8.GetString($published)
-    }
-    if ($published.Trim() -cne $version) {
-        throw "Remote version does not match $version."
-    }
+    Report-PublishProgress 'Publish verified' -Verified
+    Write-PublishLog "Published GameNetty $version at $versionUrl"
+    Write-Output "Published GameNetty $version at $versionUrl"
 } catch {
-    throw "Version object was uploaded, but anonymous verification failed at $versionUrl. $($_.Exception.Message)"
+    if ($EmitProgressEvents -or $null -ne $logWriter) {
+        Write-PublishLog "FAILED $($_.Exception.Message)"
+    }
+    throw
+} finally {
+    if ($null -ne $logWriter) {
+        Write-Progress -Id 1 -Activity "Publish GameNetty $version to COS" -Completed
+        $logWriter.Dispose()
+    }
 }
-
-Write-Output "Published GameNetty $version at $versionUrl"

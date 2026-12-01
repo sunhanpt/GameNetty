@@ -49,7 +49,12 @@ namespace ET
         
         public override void Create(long id, IPEndPoint ipEndPoint)
         {
-            WChannel channel = new(id, ipEndPoint, this);
+            this.Create(id, ipEndPoint, null);
+        }
+
+        public void Create(long id, IPEndPoint ipEndPoint, string webSocketUrl)
+        {
+            WChannel channel = new(id, ipEndPoint, this, webSocketUrl);
             this.channels[channel.Id] = channel;
         }
 

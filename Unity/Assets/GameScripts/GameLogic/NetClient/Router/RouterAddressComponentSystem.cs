@@ -14,23 +14,53 @@ namespace ET
         {
             self.RouterManagerHost = address;
             self.RouterManagerPort = port;
+            self.RouterManagerOrigin = null;
         }
 
         public static async ETTask Init(this RouterAddressComponent self)
         {
-            self.RouterManagerIPAddress = NetworkHelper.GetHostAddress(self.RouterManagerHost);
+            if (self.RouterManagerHost.Contains("://"))
+            {
+                if (!Uri.TryCreate(self.RouterManagerHost, UriKind.Absolute, out Uri origin) ||
+                    origin.Scheme != Uri.UriSchemeHttps || origin.HostNameType != UriHostNameType.Dns ||
+                    origin.AbsolutePath != "/" || !string.IsNullOrEmpty(origin.UserInfo) ||
+                    !string.IsNullOrEmpty(origin.Query) || !string.IsNullOrEmpty(origin.Fragment))
+                {
+                    throw new InvalidDataException("GameNettyRouterHost requires an HTTPS origin with a DNS hostname.");
+                }
+
+                self.RouterManagerOrigin = origin;
+                self.RouterManagerIPAddress = null;
+            }
+            else
+            {
+                self.RouterManagerIPAddress = NetworkHelper.GetHostAddress(self.RouterManagerHost);
+            }
             await self.GetAllRouter();
+        }
+
+        public static string GetLoginWebSocketUrl(this RouterAddressComponent self, int port)
+        {
+            Uri origin = self.RouterManagerOrigin;
+            return origin == null ? null : new UriBuilder(origin) { Scheme = "wss", Path = $"/ws/{port}" }.Uri.AbsoluteUri;
         }
 
         private static async ETTask GetAllRouter(this RouterAddressComponent self)
         {
-            string url = $"http://{self.RouterManagerHost}:{self.RouterManagerPort}/get_router?v={RandomGenerator.RandUInt32()}";
+            string origin = self.RouterManagerOrigin?.GetLeftPart(UriPartial.Authority)
+                ?? $"http://{self.RouterManagerHost}:{self.RouterManagerPort}";
+            string url = $"{origin}/get_router?v={RandomGenerator.RandUInt32()}";
             Log.Debug($"start get router info: {url}");
             string routerInfo = await HttpClientHelper.Get(url);
             Log.Debug($"recv router info: {routerInfo}");
 
             HttpGetRouterResponse
                 httpGetRouterResponse = JsonHelper.ToObject<HttpGetRouterResponse>(routerInfo);
+            if (httpGetRouterResponse?.Realms == null || httpGetRouterResponse.Realms.Count == 0)
+            {
+                throw new InvalidDataException($"RouterManager did not return any Realm addresses: {url}");
+            }
+
             self.Info = httpGetRouterResponse;
             Log.Debug($"start get router info finish: {JsonHelper.ToJson(httpGetRouterResponse)}");
 
@@ -67,7 +97,7 @@ namespace ET
             }
             string[] ss = address.Split(':');
             IPAddress ipAddress = IPAddress.Parse(ss[0]);
-            if (self.RouterManagerIPAddress.AddressFamily == AddressFamily.InterNetworkV6)
+            if (self.RouterManagerIPAddress?.AddressFamily == AddressFamily.InterNetworkV6)
             {
                 ipAddress = ipAddress.MapToIPv6();
             }

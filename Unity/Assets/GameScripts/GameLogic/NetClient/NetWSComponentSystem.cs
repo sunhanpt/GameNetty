@@ -52,13 +52,13 @@ namespace ET
             EventSystem.Instance.Invoke((long)self.IScene.SceneType, new NetComponentOnRead() { Session = session, Message = message });
         }
 
-        public static Session Create(this NetWSComponent self, IPEndPoint ipEndPoint)
+        public static Session Create(this NetWSComponent self, IPEndPoint ipEndPoint, string webSocketUrl = null)
         {
             long channelId = NetServices.Instance.CreateConnectChannelId();
             Session session = self.AddChildWithId<Session, AService>(channelId, self.AService);
             session.RemoteAddress = ipEndPoint;
             session.AddComponent<SessionIdleCheckerComponent>();
-            self.AService.Create(session.Id, ipEndPoint);
+            self.AService.Create(session.Id, ipEndPoint, webSocketUrl);
             return session;
         }
     }

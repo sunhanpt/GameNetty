@@ -17,18 +17,17 @@ namespace ET
             try
             {
 #if USE_UNITY_WEBREQUEST || UNITY_WEBGL
-                string result = await GetRequest(link);
+                return await GetRequest(link);
 #else
                 using HttpClient httpClient = new() { Timeout = TimeSpan.FromSeconds(10) };
-                HttpResponseMessage response =  await httpClient.GetAsync(link);
-                string result = await response.Content.ReadAsStringAsync();
+                using HttpResponseMessage response = await httpClient.GetAsync(link);
+                response.EnsureSuccessStatusCode();
+                return await response.Content.ReadAsStringAsync();
 #endif
-                return result;
             }
             catch (Exception e)
             {
-                Log.Warning(e.Message);
-                throw new Exception($"http request fail: {link.Substring(0,link.IndexOf('?'))}\n{e}");
+                throw new HttpRequestException($"HTTP GET failed for {link}: {e.Message}", e);
             }
         }
         
@@ -36,16 +35,13 @@ namespace ET
         {
             using (UnityWebRequest webRequest = UnityWebRequest.Get(url))
             {
-               await webRequest.SendWebRequest();
-                if (!string.IsNullOrEmpty(webRequest.error))
+                await webRequest.SendWebRequest();
+                if (webRequest.result != UnityWebRequest.Result.Success)
                 {
-                    Log.Error(webRequest.error);
+                    throw new HttpRequestException(webRequest.error);
                 }
-                else
-                {
-                    return webRequest.downloadHandler.text;
-                }
-                return string.Empty;
+
+                return webRequest.downloadHandler.text;
             }
         }
         

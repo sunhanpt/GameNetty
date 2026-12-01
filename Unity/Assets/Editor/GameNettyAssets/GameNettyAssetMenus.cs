@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Threading.Tasks;
 using CapybaraRebuild;
@@ -18,6 +19,7 @@ namespace GameNetty.Editor
         private const string LocalBuildMenu = "GameNetty/YooAsset/Build and Play Local Bundles";
         private const string LocalReplayMenu = "GameNetty/YooAsset/Play Last Local Bundles";
         private const string MainScene = "Assets/Scenes/main.unity";
+        private const string PublishProgressPrefix = "GAMENETTY_COS_PROGRESS ";
         private static bool uploading;
         private static string LastLocalBuildKey => $"GameNetty.YooAsset.LastLocalBuild:{Application.dataPath}";
 
@@ -71,14 +73,22 @@ namespace GameNetty.Editor
                 {
                     string logDirectory = Path.Combine(workspace, "Logs", "asset-release");
                     Directory.CreateDirectory(logDirectory);
-                    string log = Path.Combine(logDirectory, $"cos-{platform}-{version}.log");
+                    string log = Path.Combine(logDirectory, $"cos-{platform}-{version}-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}.log");
                     Debug.Log($"开始上传 YooAsset {version}。日志 {log}");
-                    int exit = await Task.Run(() => Publish(workspace, directory, destination, log));
-                    if (exit != 0)
-                        throw new InvalidOperationException($"COS 发布未通过校验（退出码 {exit}）。详情见\n{log}");
+                    try
+                    {
+                        int exit = await PublishWithProgress(workspace, directory, destination, version, log);
+                        if (exit != 0)
+                            throw new InvalidOperationException($"COS 发布未通过校验（退出码 {exit}）。");
 
-                    Debug.Log($"YooAsset {platform} {version} 已发布，并通过线上版本校验。{log}");
-                    EditorUtility.DisplayDialog("发布完成", $"{platform} / {version}\n{destination}", "确定");
+                        Debug.Log($"YooAsset {platform} {version} 已发布，并通过线上版本校验。{log}");
+                        ShowPublishResult("发布完成", $"{platform} / {version}\n{destination}", log);
+                    }
+                    catch (Exception error)
+                    {
+                        Debug.LogError($"{error}\n上传日志 {log}");
+                        ShowPublishResult("发布失败", error.Message, log);
+                    }
                 }
                 finally
                 {
@@ -165,14 +175,52 @@ namespace GameNetty.Editor
             return uri.AbsoluteUri.TrimEnd('/');
         }
 
-        private static int Publish(string workspace, string directory, string destination, string log)
+        private static async Task<int> PublishWithProgress(string workspace, string directory, string destination,
+            string version, string log)
+        {
+            var updates = new ConcurrentQueue<string>();
+            int progressId = Progress.Start($"COS 上传 {version}", "校验本地资源包");
+            Progress.Status status = Progress.Status.Failed;
+
+            void Refresh()
+            {
+                string latest = null;
+                while (updates.TryDequeue(out string update))
+                    latest = update;
+                if (latest == null)
+                    return;
+
+                var progress = JsonUtility.FromJson<PublishProgress>(latest);
+                if (progress != null)
+                    Progress.Report(progressId, Mathf.Clamp01(progress.percent / 100f), progress.detail);
+            }
+
+            EditorApplication.update += Refresh;
+            try
+            {
+                int exit = await Task.Run(() => Publish(workspace, directory, destination, log, updates));
+                Refresh();
+                if (exit == 0)
+                    status = Progress.Status.Succeeded;
+                return exit;
+            }
+            finally
+            {
+                EditorApplication.update -= Refresh;
+                Progress.Finish(progressId, status);
+            }
+        }
+
+        private static int Publish(string workspace, string directory, string destination, string log,
+            ConcurrentQueue<string> updates)
         {
             string script = Path.Combine(workspace, "Publish-GameAssetsToCos.ps1");
             var start = new ProcessStartInfo
             {
                 FileName = "powershell.exe",
                 Arguments = $"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{script}\" " +
-                    $"-BuildDirectory \"{Path.GetFullPath(directory)}\" -CosRoot \"{destination}\"",
+                    $"-BuildDirectory \"{Path.GetFullPath(directory)}\" -CosRoot \"{destination}\" " +
+                    $"-LogPath \"{log}\" -EmitProgressEvents",
                 WorkingDirectory = workspace,
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -185,6 +233,11 @@ namespace GameNetty.Editor
             {
                 if (line == null)
                     return;
+                if (line.StartsWith(PublishProgressPrefix, StringComparison.Ordinal))
+                {
+                    updates.Enqueue(line.Substring(PublishProgressPrefix.Length));
+                    return;
+                }
                 lock (writer)
                     writer.WriteLine(line);
             }
@@ -198,6 +251,20 @@ namespace GameNetty.Editor
             return process.ExitCode;
         }
 
+        private static void ShowPublishResult(string title, string message, string log)
+        {
+            string detail = $"{message}\n\n日志 {log}";
+            if (File.Exists(log))
+            {
+                if (EditorUtility.DisplayDialog(title, detail, "打开日志", "关闭"))
+                    EditorUtility.OpenWithDefaultApp(log);
+            }
+            else
+            {
+                EditorUtility.DisplayDialog(title, detail, "关闭");
+            }
+        }
+
         private static void ShowError(string title, Exception error)
         {
             Debug.LogException(error);
@@ -209,6 +276,13 @@ namespace GameNetty.Editor
         {
             public string cosRoot = "";
             public string weixinCosRoot = "";
+        }
+
+        [Serializable]
+        private sealed class PublishProgress
+        {
+            public int percent = 0;
+            public string detail = "";
         }
     }
 }
