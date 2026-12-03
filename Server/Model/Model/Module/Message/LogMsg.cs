@@ -6,6 +6,10 @@ namespace ET
     {
         private readonly HashSet<ushort> ignore = new()
         {
+            WechatLoginMessage.C2R_WechatLogin,
+            OuterMessage.R2C_Login,
+            OuterMessage.C2G_LoginGate,
+            InnerMessage.G2R_GetLoginKey,
             // OuterMessage.C2G_Ping, 
             // OuterMessage.G2C_Ping, 
             // OuterMessage.C2G_Benchmark, 

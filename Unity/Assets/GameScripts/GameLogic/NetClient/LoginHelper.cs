@@ -2,6 +2,19 @@ namespace ET
 {
     public static class LoginHelper
     {
+        public static bool UsesWechatAccount
+        {
+            get
+            {
+#if !UNITY_EDITOR && (MINIGAME_SUBPLATFORM_WEIXIN || TUANJIE_WEIXINMINIGAME || WEIXINMINIGAME)
+                return RouterAddressComponentSystem.TryGetHttpsOrigin(
+                    GameScripts.GameLogic.Main2NetClient_LoginHandler.GetRouterHost(), out _);
+#else
+                return false;
+#endif
+            }
+        }
+
         public static async ETTask Login(Scene root, string account, string password)
         {
             root.RemoveComponent<ClientSenderComponent>();

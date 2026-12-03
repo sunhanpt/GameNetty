@@ -1,5 +1,10 @@
 ﻿using System.Net;
 using ET;
+using System;
+#if !UNITY_EDITOR && (MINIGAME_SUBPLATFORM_WEIXIN || TUANJIE_WEIXINMINIGAME || WEIXINMINIGAME)
+using System.Threading.Tasks;
+using WeChatWASM;
+#endif
 using UnityEngine;
 
 namespace GameScripts.GameLogic
@@ -19,9 +24,6 @@ namespace GameScripts.GameLogic
 
         protected override async ETTask Run(Scene root, Main2NetClient_Login request, NetClient2Main_Login response)
         {
-            string account = request.Account;
-            string password = request.Password;
-
             root.RemoveComponent<RouterAddressComponent>();
             root.RemoveComponent<NetComponent>();
             root.RemoveComponent<NetWSComponent>();
@@ -35,16 +37,47 @@ namespace GameScripts.GameLogic
             root.GetComponent<FiberParentComponent>().ParentFiberId = request.OwnerFiberId;
             NetWSComponent netWs = root.AddComponent<NetWSComponent>();
 
-            IPEndPoint innerRealm = routerAddressComponent.GetRealmAddress(account);
+            IRequest realmRequest = null;
+            string realmSelector = request.Account;
+#if !UNITY_EDITOR && (MINIGAME_SUBPLATFORM_WEIXIN || TUANJIE_WEIXINMINIGAME || WEIXINMINIGAME)
+            if (routerAddressComponent.RouterManagerOrigin != null)
+            {
+                string code = await RequestWechatCode(root);
+                if (string.IsNullOrWhiteSpace(code))
+                {
+                    response.Error = ErrorCode.ERR_WechatLogin;
+                    response.Message = "未能取得微信登录凭证，请重试。";
+                    return;
+                }
+
+                C2R_WechatLogin wechatRequest = C2R_WechatLogin.Create();
+                wechatRequest.Code = code;
+                realmRequest = wechatRequest;
+                realmSelector = RandomGenerator.RandUInt32().ToString();
+            }
+#endif
+            if (realmRequest == null)
+            {
+                C2R_Login accountRequest = C2R_Login.Create();
+                accountRequest.Account = request.Account;
+                accountRequest.Password = request.Password;
+                realmRequest = accountRequest;
+            }
+
+            IPEndPoint innerRealm = routerAddressComponent.GetRealmAddress(realmSelector);
 
             R2C_Login r2CLogin;
             using (Session session = CreateLoginSession(netWs, routerAddressComponent, innerRealm))
             {
                 await WaitWebsocketAsync(root);
-                C2R_Login c2RLogin = C2R_Login.Create();
-                c2RLogin.Account = account;
-                c2RLogin.Password = password;
-                r2CLogin = (R2C_Login)await session.Call(c2RLogin, 15000);
+                r2CLogin = (R2C_Login)await session.Call(realmRequest, 15000);
+            }
+
+            if (r2CLogin.Error != 0)
+            {
+                response.Error = r2CLogin.Error;
+                response.Message = r2CLogin.Message;
+                return;
             }
 
             IPEndPoint innerGate = NetworkHelper.ToIPEndPoint(r2CLogin.Address);
@@ -68,6 +101,40 @@ namespace GameScripts.GameLogic
             await ETTask.CompletedTask;
         }
 
+#if !UNITY_EDITOR && (MINIGAME_SUBPLATFORM_WEIXIN || TUANJIE_WEIXINMINIGAME || WEIXINMINIGAME)
+        private static async ETTask<string> RequestWechatCode(Scene root)
+        {
+            var result = new TaskCompletionSource<string>();
+            ExpireWechatCodeRequest(root, result).Coroutine();
+            WX.InitSDK(_ =>
+            {
+                if (result.Task.IsCompleted)
+                    return;
+
+                try
+                {
+                    WX.Login(new LoginOption
+                    {
+                        success = reply => result.TrySetResult(reply.code),
+                        fail = failure => result.TrySetResult(null)
+                    });
+                }
+                catch (Exception error)
+                {
+                    Log.Warning($"WeChat SDK login failed ({error.GetType().Name}).");
+                    result.TrySetResult(null);
+                }
+            });
+            return await result.Task;
+        }
+
+        private static async ETTask ExpireWechatCodeRequest(Scene root, TaskCompletionSource<string> result)
+        {
+            await root.GetComponent<TimerComponent>().WaitAsync(10000);
+            result.TrySetResult(null);
+        }
+#endif
+
         private static Session CreateLoginSession(NetWSComponent netWs, RouterAddressComponent router, IPEndPoint innerAddress)
         {
             string webSocketUrl = router.GetLoginWebSocketUrl(innerAddress.Port);
@@ -78,7 +145,7 @@ namespace GameScripts.GameLogic
             return netWs.Create(address, webSocketUrl);
         }
 
-        private static string GetRouterHost()
+        internal static string GetRouterHost()
         {
 #if UNITY_EDITOR
             if (UseLocalServer)

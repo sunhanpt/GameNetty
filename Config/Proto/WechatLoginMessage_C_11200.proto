@@ -1,0 +1,9 @@
+syntax = "proto3";
+package ET;
+
+// ResponseType R2C_Login
+message C2R_WechatLogin // ISessionRequest
+{
+	int32 RpcId = 1;
+	string Code = 2;
+}

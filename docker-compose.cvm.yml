@@ -30,6 +30,8 @@ services:
       ET_BIND_ANY: "1"
       ET_INNER_IP: "127.0.0.1"
       ET_OUTER_IP: ${ET_OUTER_IP:-127.0.0.1}
+      ET_WECHAT_APP_ID: ${ET_WECHAT_APP_ID:-}
+      ET_WECHAT_APP_SECRET: ${ET_WECHAT_APP_SECRET:-}
       MONGO_HOST: "127.0.0.1"
       MONGO_PORT: "27017"
     volumes:

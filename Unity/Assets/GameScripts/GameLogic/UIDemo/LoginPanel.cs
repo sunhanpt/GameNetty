@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections;
 using System.Threading.Tasks;
 using CapybaraRebuild;
 using ET;
@@ -15,9 +16,11 @@ public class LoginPanel : MonoBehaviour
     public Button loginBtn;
     
     [SerializeField] private Text feedback;
+    [SerializeField] private Text accountLabel;
     [SerializeField] private Text loginLabel;
     [SerializeField] private Button demoButton;
     private bool loggingIn;
+    private bool useWechatAccount;
     private UnityScene loginScene;
     private GameAssets.JourneyScene journeyScene;
     private GameObject[] hiddenRoots = Array.Empty<GameObject>();
@@ -26,10 +29,27 @@ public class LoginPanel : MonoBehaviour
     {
         loginBtn.onClick.AddListener(() => LoginAsync(false).Coroutine());
         demoButton.onClick.AddListener(() => LoginAsync(true).Coroutine());
+        useWechatAccount = LoginHelper.UsesWechatAccount;
+        if (useWechatAccount)
+        {
+            accountLabel.gameObject.SetActive(false);
+            account.gameObject.SetActive(false);
+            loginLabel.text = "微信登录";
+            feedback.text = "正在准备微信登录…";
+            StartCoroutine(LoginWithWechatOnStart());
+            return;
+        }
+
         account.onEndEdit.AddListener(_ =>
         {
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) LoginAsync(false).Coroutine();
         });
+    }
+
+    private IEnumerator LoginWithWechatOnStart()
+    {
+        yield return new WaitUntil(() => Init.Root != null);
+        LoginAsync(false).Coroutine();
     }
 
     private async ETTask LoginAsync(bool frameworkDemo)
@@ -40,7 +60,7 @@ public class LoginPanel : MonoBehaviour
             ShowError("客户端正在初始化，请稍后重试。");
             return;
         }
-        if (string.IsNullOrWhiteSpace(account.text))
+        if (!useWechatAccount && string.IsNullOrWhiteSpace(account.text))
         {
             ShowError("请输入冒险账号。");
             account.ActivateInputField();
@@ -68,8 +88,8 @@ public class LoginPanel : MonoBehaviour
             else await GameAssets.PrepareJourneyAsync(ReportAssets);
             if (this == null) return;
             assetsReady = true;
-            feedback.text = "正在连接服务器…";
-            await LoginHelper.Login(root, account.text.Trim(), string.Empty);
+            feedback.text = useWechatAccount ? "正在使用微信账号登录…" : "正在连接服务器…";
+            await LoginHelper.Login(root, useWechatAccount ? string.Empty : account.text.Trim(), string.Empty);
             if (this == null) return;
             feedback.text = "正在读取冒险进度…";
             ClientSenderComponent sender = root.GetComponent<ClientSenderComponent>();
@@ -108,6 +128,7 @@ public class LoginPanel : MonoBehaviour
             {
                 if (openingJourney) ShowError("无法打开旅程场景。请检查资源包后重试。");
                 else if (!assetsReady) ShowError("资源准备失败。请检查资源包或网络后重试。");
+                else if (error is RpcException rpc && rpc.Error == ErrorCode.ERR_WechatLogin) ShowError(rpc.Message);
                 else ShowError("无法登录或读取进度。请确认服务端已启动，再试一次。");
             }
             Debug.LogException(error);
@@ -120,7 +141,7 @@ public class LoginPanel : MonoBehaviour
                 account.interactable = true;
                 loginBtn.interactable = true;
                 demoButton.interactable = true;
-                loginLabel.text = "进入营地";
+                loginLabel.text = useWechatAccount ? "微信登录" : "进入营地";
             }
         }
     }
@@ -201,13 +222,14 @@ public class LoginPanel : MonoBehaviour
         Init.Root?.RemoveComponent<ClientSenderComponent>();
         gameObject.SetActive(true);
         ResetFeedback();
-        UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(account.gameObject);
+        if (!useWechatAccount)
+            UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(account.gameObject);
     }
 
     private void ResetFeedback()
     {
         feedback.color = AdventureUi.Muted;
-        feedback.text = "使用同一账号可继续上次保存的冒险。";
+        feedback.text = useWechatAccount ? "使用同一微信账号可继续上次保存的冒险。" : "使用同一账号可继续上次保存的冒险。";
     }
 
     private void ShowError(string text)

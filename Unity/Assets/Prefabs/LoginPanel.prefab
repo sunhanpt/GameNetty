@@ -93,6 +93,7 @@ MonoBehaviour:
   account: {fileID: 1312490161}
   loginBtn: {fileID: 1326691122}
   feedback: {fileID: 1073}
+  accountLabel: {fileID: 1043}
   loginLabel: {fileID: 2135046262}
   demoButton: {fileID: 1054}
 --- !u!1 &1000

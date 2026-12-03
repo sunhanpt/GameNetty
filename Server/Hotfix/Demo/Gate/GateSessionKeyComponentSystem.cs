@@ -9,10 +9,9 @@
             self.TimeoutRemoveKey(key).Coroutine();
         }
 
-        public static string Get(this GateSessionKeyComponent self, long key)
+        public static string Take(this GateSessionKeyComponent self, long key)
         {
-            string account = null;
-            self.sessionKey.TryGetValue(key, out account);
+            self.sessionKey.Remove(key, out string account);
             return account;
         }
 

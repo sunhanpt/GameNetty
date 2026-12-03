@@ -21,10 +21,7 @@ namespace ET
         {
             if (self.RouterManagerHost.Contains("://"))
             {
-                if (!Uri.TryCreate(self.RouterManagerHost, UriKind.Absolute, out Uri origin) ||
-                    origin.Scheme != Uri.UriSchemeHttps || origin.HostNameType != UriHostNameType.Dns ||
-                    origin.AbsolutePath != "/" || !string.IsNullOrEmpty(origin.UserInfo) ||
-                    !string.IsNullOrEmpty(origin.Query) || !string.IsNullOrEmpty(origin.Fragment))
+                if (!TryGetHttpsOrigin(self.RouterManagerHost, out Uri origin))
                 {
                     throw new InvalidDataException("GameNettyRouterHost requires an HTTPS origin with a DNS hostname.");
                 }
@@ -38,6 +35,12 @@ namespace ET
             }
             await self.GetAllRouter();
         }
+
+        internal static bool TryGetHttpsOrigin(string host, out Uri origin) =>
+            Uri.TryCreate(host, UriKind.Absolute, out origin) &&
+            origin.Scheme == Uri.UriSchemeHttps && origin.HostNameType == UriHostNameType.Dns &&
+            origin.AbsolutePath == "/" && string.IsNullOrEmpty(origin.UserInfo) &&
+            string.IsNullOrEmpty(origin.Query) && string.IsNullOrEmpty(origin.Fragment);
 
         public static string GetLoginWebSocketUrl(this RouterAddressComponent self, int port)
         {
