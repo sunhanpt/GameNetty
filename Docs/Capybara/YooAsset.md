@@ -14,7 +14,7 @@
 | 玩法配置 | HotUpdate/Config | rules，三份旅程规则表一起打包 |
 | 框架演示 | HotUpdate/Adventure | demo，按各演示地图及界面打包 |
 
-主场景 Assets/Scenes/main.unity、登录封面、Router 地址和资源服务器地址随 Player 发布。团结编辑器直接打开主场景运行时，YooAsset 使用模拟模式读取工程资源。
+主场景 Assets/Scenes/main.unity、登录封面、Router 地址和资源服务器地址随 Player 发布。团结编辑器默认使用模拟模式读取工程资源，可以通过 YooAsset 菜单切换到本地 Bundle。
 
 ## 构建和发布
 
@@ -84,8 +84,15 @@ $cosRoot = (Get-Content '.\Unity\Assets\Resources\GameAssetDelivery.json' -Raw |
 
 脚本按构建报告上传 Bundle 和该版本的清单，确认 COS 可以匿名读取清单和一个 Bundle 后，再更新 GameNetty.version。后续版本继续使用同一 COS 目录，版本号只出现在清单和校验文件的文件名中。Bundle 地址使用内容哈希，内容相同的 Bundle 可以复用已有缓存。微信小游戏跨进程复用取决于打包时的缓存设置和真机缓存命中。保留旧版本清单及其 Bundle，可让已启动的客户端继续读取旧版本。
 
-### 在编辑器验证真实资源包
+### 在编辑器验证本地资源包
 
-在编辑模式选择 **GameNetty → YooAsset → Build and Play Local Bundles**。它为编辑器所在系统构建 Standalone 资源包，输出到 `Unity/Library/GameNetty/LocalBundles`，检查文件大小及 Bundle 哈希，然后打开主场景进入 Play。控制台显示 `YooAsset 已加载本地资源包` 和实际版本后，可以继续登录验证场景、地图、UI 和动画。
+在 **GameNetty → YooAsset** 菜单中使用以下命令。
 
-只想复测已有产物时选择 **Play Last Local Bundles**。普通 Play 使用编辑器模拟资源。实包测试使用本地文件，登录和玩法数据仍走当前配置的 GameNetty 服务器。微信小游戏的实际渲染与下载流程需用该平台的包在微信环境验收。
+| 菜单 | 用途 |
+| --- | --- |
+| **Build Local Bundles** | 为编辑器所在系统构建 Standalone Bundle，校验清单、文件大小及 Bundle 哈希，并记住校验通过的版本。 |
+| **Build and Play Local Bundles** | 构建、校验并打开 `main.unity` 进入 Play。 |
+| **Play Last Local Bundles** | 重新校验上次记录的本地包并进入 Play。 |
+| **Use Local Bundles in Editor** | 勾选后，普通 Play 使用上次记录的本地包。取消勾选后恢复工程资源模拟模式。两条本地 Play 命令可以单次使用实包。 |
+
+Windows 资源包位于 `Unity/Library/GameNetty/LocalBundles/StandaloneWindows64/GameNetty/<版本>`。控制台显示 `YooAsset 已加载本地资源包`、版本和目录后，可点击「进入营地」验证游戏场景、地图、UI 和动画。资源读取走本地，登录和玩法数据仍走当前配置的 GameNetty 服务器。

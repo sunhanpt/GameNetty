@@ -16,29 +16,37 @@ namespace GameNetty.Editor
     {
         private const string BuildMenu = "GameNetty/YooAsset/Build Content";
         private const string UploadMenu = "GameNetty/YooAsset/Build and Upload to COS...";
-        private const string LocalBuildMenu = "GameNetty/YooAsset/Build and Play Local Bundles";
+        private const string LocalBuildMenu = "GameNetty/YooAsset/Build Local Bundles";
+        private const string LocalBuildAndPlayMenu = "GameNetty/YooAsset/Build and Play Local Bundles";
         private const string LocalReplayMenu = "GameNetty/YooAsset/Play Last Local Bundles";
+        private const string LocalPlayModeMenu = "GameNetty/YooAsset/Use Local Bundles in Editor";
         private const string MainScene = "Assets/Scenes/main.unity";
         private const string PublishProgressPrefix = "GAMENETTY_COS_PROGRESS ";
         private static bool uploading;
-        private static string LastLocalBuildKey => $"GameNetty.YooAsset.LastLocalBuild:{Application.dataPath}";
-
-        private static BuildTarget HostTarget => Application.platform switch
-        {
-            RuntimePlatform.WindowsEditor => BuildTarget.StandaloneWindows64,
-            RuntimePlatform.OSXEditor => BuildTarget.StandaloneOSX,
-            RuntimePlatform.LinuxEditor => BuildTarget.StandaloneLinux64,
-            _ => BuildTarget.NoTarget
-        };
 
         [MenuItem(BuildMenu, true)]
         [MenuItem(UploadMenu, true)]
         [MenuItem(LocalBuildMenu, true)]
+        [MenuItem(LocalBuildAndPlayMenu, true)]
         private static bool CanWork() => !uploading && !EditorApplication.isCompiling &&
             !EditorApplication.isPlayingOrWillChangePlaymode && !BuildPipeline.isBuildingPlayer;
 
         [MenuItem(LocalReplayMenu, true)]
-        private static bool CanReplay() => CanWork() && Directory.Exists(EditorPrefs.GetString(LastLocalBuildKey, ""));
+        private static bool CanReplay() => CanWork() && Directory.Exists(GameAssets.EditorLastLocalPackage);
+
+        [MenuItem(LocalPlayModeMenu, true)]
+        private static bool ValidateLocalPlayMode()
+        {
+            Menu.SetChecked(LocalPlayModeMenu, GameAssets.EditorLocalBundlesEnabled);
+            return CanWork();
+        }
+
+        [MenuItem(LocalPlayModeMenu)]
+        private static void ToggleLocalPlayMode()
+        {
+            GameAssets.EditorLocalBundlesEnabled = !GameAssets.EditorLocalBundlesEnabled;
+            Menu.SetChecked(LocalPlayModeMenu, GameAssets.EditorLocalBundlesEnabled);
+        }
 
         [MenuItem(UploadMenu)]
         private static async void BuildAndUpload()
@@ -103,6 +111,24 @@ namespace GameNetty.Editor
         }
 
         [MenuItem(LocalBuildMenu)]
+        private static void BuildLocal()
+        {
+            if (!CanWork() || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+
+            try
+            {
+                string directory = BuildHostBundles();
+                string version = ValidateAndRememberLocal(directory);
+                EditorUtility.DisplayDialog("本地资源已构建并校验", $"{version}\n{directory}", "确定");
+            }
+            catch (Exception error)
+            {
+                ShowError("本地资源验证失败", error);
+            }
+        }
+
+        [MenuItem(LocalBuildAndPlayMenu)]
         private static void BuildAndPlayLocal()
         {
             if (!CanWork() || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
@@ -110,15 +136,7 @@ namespace GameNetty.Editor
 
             try
             {
-                BuildTarget target = HostTarget;
-                if (target == BuildTarget.NoTarget || !BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target))
-                    throw new InvalidOperationException($"请先安装此编辑器对应的 Standalone 构建模块（{target}）。");
-
-                string project = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
-                string output = Path.Combine(project, "Library", "GameNetty", "LocalBundles");
-                string directory = GameNettyAssetBuild.BuildPackage(target, output, GameNettyAssetBuild.NewVersion(),
-                    EBuildinFileCopyOption.None);
-                PlayLocal(directory);
+                PlayLocal(BuildHostBundles());
             }
             catch (Exception error)
             {
@@ -134,7 +152,7 @@ namespace GameNetty.Editor
 
             try
             {
-                PlayLocal(EditorPrefs.GetString(LastLocalBuildKey, ""));
+                PlayLocal(GameAssets.EditorLastLocalPackage);
             }
             catch (Exception error)
             {
@@ -142,13 +160,30 @@ namespace GameNetty.Editor
             }
         }
 
+        private static string BuildHostBundles()
+        {
+            BuildTarget target = GameAssets.EditorHostTarget;
+            if (target == BuildTarget.NoTarget || !BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target))
+                throw new InvalidOperationException($"请先安装此编辑器对应的 Standalone 构建模块（{target}）。");
+
+            string output = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Library", "GameNetty", "LocalBundles"));
+            return GameNettyAssetBuild.BuildPackage(target, output, GameNettyAssetBuild.NewVersion(),
+                EBuildinFileCopyOption.None);
+        }
+
         private static void PlayLocal(string directory)
         {
-            GameNettyAssetBuild.CheckPackage(directory, HostTarget);
+            ValidateAndRememberLocal(directory);
             EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
-            EditorPrefs.SetString(LastLocalBuildKey, directory);
             SessionState.SetString(GameAssets.EditorLocalPackageKey, directory);
             EditorApplication.isPlaying = true;
+        }
+
+        private static string ValidateAndRememberLocal(string directory)
+        {
+            string version = GameNettyAssetBuild.CheckPackage(directory, GameAssets.EditorHostTarget);
+            GameAssets.EditorLastLocalPackage = directory;
+            return version;
         }
 
         [InitializeOnLoadMethod]

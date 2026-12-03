@@ -29,7 +29,31 @@ namespace CapybaraRebuild
         private static bool preloadBeforeLoading;
 #if UNITY_EDITOR
         public const string EditorLocalPackageKey = "GameNetty.YooAsset.LocalPackageForPlay";
+        private static string EditorLocalBundlesKey => $"GameNetty.YooAsset.UseLocalBundles:{Application.dataPath}";
+        private static string EditorLastLocalPackageKey => $"GameNetty.YooAsset.LastLocalBuild:{Application.dataPath}";
         private static string editorLocalPackage;
+        private static bool editorUsesLocalBundles;
+
+        public static bool EditorLocalBundlesEnabled
+        {
+            get => EditorPrefs.GetBool(EditorLocalBundlesKey, false);
+            set => EditorPrefs.SetBool(EditorLocalBundlesKey, value);
+        }
+
+        public static string EditorLastLocalPackage
+        {
+            get => EditorPrefs.GetString(EditorLastLocalPackageKey, string.Empty);
+            set => EditorPrefs.SetString(EditorLastLocalPackageKey, value);
+        }
+
+        public static BuildTarget EditorHostTarget => Application.platform switch
+        {
+            RuntimePlatform.WindowsEditor => BuildTarget.StandaloneWindows64,
+            RuntimePlatform.OSXEditor => BuildTarget.StandaloneOSX,
+            RuntimePlatform.LinuxEditor => BuildTarget.StandaloneLinux64,
+            _ => BuildTarget.NoTarget
+        };
+
 #endif
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -43,8 +67,10 @@ namespace CapybaraRebuild
             downloadBeforeLoading = false;
             preloadBeforeLoading = false;
 #if UNITY_EDITOR
-            editorLocalPackage = SessionState.GetString(EditorLocalPackageKey, string.Empty);
+            string playOnce = SessionState.GetString(EditorLocalPackageKey, string.Empty);
             SessionState.EraseString(EditorLocalPackageKey);
+            editorUsesLocalBundles = !string.IsNullOrEmpty(playOnce) || EditorLocalBundlesEnabled;
+            editorLocalPackage = string.IsNullOrEmpty(playOnce) ? EditorLastLocalPackage : playOnce;
 #endif
         }
 
@@ -52,7 +78,7 @@ namespace CapybaraRebuild
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static async void CheckLocalManifestOnPlay()
         {
-            if (string.IsNullOrEmpty(editorLocalPackage))
+            if (!editorUsesLocalBundles)
                 return;
 
             try
@@ -154,13 +180,13 @@ namespace CapybaraRebuild
 
             bool appendTimeTicks = downloadBeforeLoading || preloadBeforeLoading;
 #if UNITY_EDITOR
-            appendTimeTicks &= string.IsNullOrEmpty(editorLocalPackage);
+            appendTimeTicks &= !editorUsesLocalBundles;
 #endif
             var version = package.RequestPackageVersionAsync(appendTimeTicks);
             await CheckAsync(version);
             await CheckAsync(package.UpdatePackageManifestAsync(version.PackageVersion));
 #if UNITY_EDITOR
-            if (!string.IsNullOrEmpty(editorLocalPackage))
+            if (editorUsesLocalBundles)
                 Debug.Log($"YooAsset 已加载本地资源包 {version.PackageVersion}。{editorLocalPackage}");
 #endif
         }
@@ -168,8 +194,11 @@ namespace CapybaraRebuild
         private static InitializeParameters CreateParameters()
         {
 #if UNITY_EDITOR
-            if (!string.IsNullOrEmpty(editorLocalPackage))
+            if (editorUsesLocalBundles)
             {
+                if (!Directory.Exists(editorLocalPackage))
+                    throw new InvalidOperationException("本地资源包目录不存在。请先使用 GameNetty → YooAsset → Build Local Bundles。");
+
 #if UNITY_WEBGL
                 // The Editor can be compiled with the Weixin or WebGL target selected.
                 preloadBeforeLoading = true;

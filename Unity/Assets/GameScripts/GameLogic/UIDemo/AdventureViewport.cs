@@ -3,8 +3,8 @@ using UnityEngine.UI;
 
 public sealed class AdventureViewport : MonoBehaviour
 {
-    private RectTransform bounds;
-    private RectTransform content;
+    [SerializeField] private RectTransform bounds;
+    [SerializeField] private RectTransform content;
     private Rect lastArea;
     private Vector2 lastScreen;
     private float lastWidth;

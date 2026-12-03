@@ -12,12 +12,11 @@ using UnityScene = UnityEngine.SceneManagement.Scene;
 public class LoginPanel : MonoBehaviour
 {
     public InputField account;
-    public InputField password;
     public Button loginBtn;
     
-    private Text feedback;
-    private Text loginLabel;
-    private Button demoButton;
+    [SerializeField] private Text feedback;
+    [SerializeField] private Text loginLabel;
+    [SerializeField] private Button demoButton;
     private bool loggingIn;
     private UnityScene loginScene;
     private GameAssets.JourneyScene journeyScene;
@@ -25,81 +24,12 @@ public class LoginPanel : MonoBehaviour
 
     private void Start()
     {
-        BuildView();
         loginBtn.onClick.AddListener(() => LoginAsync(false).Coroutine());
         demoButton.onClick.AddListener(() => LoginAsync(true).Coroutine());
         account.onEndEdit.AddListener(_ =>
         {
             if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) LoginAsync(false).Coroutine();
         });
-    }
-
-    private void BuildView()
-    {
-        Image background = GetComponent<Image>();
-        background.sprite = null;
-        background.color = AdventureUi.Background;
-        background.raycastTarget = false;
-
-        loginLabel = loginBtn.GetComponentInChildren<Text>();
-        Font font = loginLabel.font;
-        RectTransform content = AdventureViewport.Create(transform);
-        Image card = content.gameObject.AddComponent<Image>();
-        card.color = AdventureUi.Surface;
-        card.raycastTarget = false;
-        VerticalLayoutGroup layout = AdventureUi.Stack(content.gameObject, new RectOffset(28, 28, 26, 26), 12f);
-        layout.childAlignment = TextAnchor.MiddleCenter;
-
-        Text title = AdventureUi.Label(content, font, "Title", 46, TextAnchor.MiddleLeft);
-        title.text = "卡皮巴拉的旅程";
-        title.color = AdventureUi.Gold;
-        var artwork = new GameObject("Journey artwork", typeof(RectTransform), typeof(RawImage), typeof(LayoutElement));
-        artwork.transform.SetParent(content, false);
-        var cover = artwork.GetComponent<RawImage>();
-        cover.texture = Resources.Load<Texture2D>("GameIcon");
-        cover.raycastTarget = false;
-        var artworkLayout = artwork.GetComponent<LayoutElement>();
-        artworkLayout.preferredHeight = 180;
-        artworkLayout.preferredWidth = 180;
-        layout.childForceExpandWidth = false;
-
-        Text accountLabel = AdventureUi.Label(content, font, "AccountLabel", 19, TextAnchor.MiddleLeft);
-        accountLabel.text = "冒险账号";
-        account.transform.SetParent(content, false);
-        account.gameObject.AddComponent<LayoutElement>().preferredHeight = 52;
-        Image inputBackground = account.GetComponent<Image>();
-        inputBackground.sprite = null;
-        inputBackground.color = AdventureUi.Background;
-        account.textComponent.fontSize = 22;
-        account.textComponent.color = AdventureUi.Ink;
-        if (account.placeholder is Text placeholder)
-        {
-            placeholder.fontSize = 20;
-            placeholder.color = AdventureUi.Muted;
-            placeholder.text = "输入账号";
-        }
-        password.gameObject.SetActive(false);
-
-        loginBtn.transform.SetParent(content, false);
-        loginBtn.gameObject.AddComponent<LayoutElement>().preferredHeight = 54;
-        loginLabel.text = "进入营地";
-        loginLabel.fontSize = 22;
-        AdventureUi.StyleButton(loginBtn, loginLabel, true);
-        demoButton = new GameObject("Framework demo", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement))
-            .GetComponent<Button>();
-        demoButton.transform.SetParent(content, false);
-        demoButton.GetComponent<LayoutElement>().preferredHeight = 46;
-        var demoLabel = AdventureUi.Label(demoButton.transform, font, "Label", 18, TextAnchor.MiddleCenter);
-        demoLabel.text = "打开《风灯旅记》";
-        AdventureUi.Stretch(demoLabel.rectTransform);
-        AdventureUi.StyleButton(demoButton, demoLabel, false);
-        foreach (var item in new[] { account.GetComponent<LayoutElement>(), loginBtn.GetComponent<LayoutElement>(), demoButton.GetComponent<LayoutElement>() })
-            item.flexibleWidth = 1;
-        feedback = AdventureUi.Label(content, font, "LoginFeedback", 18, TextAnchor.UpperLeft);
-        var feedbackLayout = feedback.gameObject.AddComponent<LayoutElement>();
-        feedbackLayout.preferredHeight = 50;
-        feedbackLayout.flexibleWidth = 1;
-        ResetFeedback();
     }
 
     private async ETTask LoginAsync(bool frameworkDemo)
