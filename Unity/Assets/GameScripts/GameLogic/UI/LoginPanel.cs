@@ -76,6 +76,8 @@ public class LoginPanel : MonoBehaviour
         Scene root = Init.Root;
         bool assetsReady = false;
         bool openingJourney = false;
+        bool journeyOpened = false;
+        EntityRef<ClientSenderComponent> loginSession = default;
         try
         {
             void ReportAssets(string status)
@@ -88,35 +90,33 @@ public class LoginPanel : MonoBehaviour
             assetsReady = true;
             feedback.text = useWechatAccount ? "正在使用微信账号登录…" : "正在连接服务器…";
             string loginAccount = useWechatAccount ? string.Empty : account.text.Trim();
-            long playerId = await LoginHelper.Login(root, loginAccount, string.Empty);
+            var (playerId, sender) = await LoginHelper.Login(root, loginAccount, string.Empty);
+            loginSession = sender;
             if (this == null) return;
             feedback.text = "正在读取冒险进度…";
-            ClientSenderComponent sender = root.GetComponent<ClientSenderComponent>();
             var catalog = AdventureCatalog.Load();
-            Task<AdventureReply> Send(AdventureCommand command, long revision, string commandId) =>
-                SendAdventure(sender, catalog.Version, command, revision, commandId);
-            var snapshot = await Send(new AdventureCommand(JourneyAction.Snapshot), 0, null);
+            var snapshot = await AdventureClient.ReadSnapshotAsync(loginSession, catalog.Version);
+            if (this == null) return;
             if (snapshot.Error != 0)
             {
-                root.RemoveComponent<ClientSenderComponent>();
                 ShowError(snapshot.Message);
                 return;
             }
-            if (this == null) return;
             openingJourney = true;
             var entry = await AdventureScreen.PrepareCampEntryAsync(catalog, snapshot, ReportAssets);
             if (this == null) return;
             feedback.text = "正在进入营地…";
             string playerName = useWechatAccount ? $"Capybara{playerId % 1_000_000_000:D9}" : loginAccount;
-            await OpenJourney(catalog, entry, snapshot.Revision, Send, playerName);
-            feedback.text = string.Empty;
+            await OpenJourney(catalog, entry, snapshot.Revision, loginSession, playerName);
+            journeyOpened = true;
+            if (this != null) feedback.text = string.Empty;
         }
         catch (Exception error)
         {
-            if (assetsReady) root.RemoveComponent<ClientSenderComponent>();
             if (this != null)
             {
-                if (openingJourney) ShowError("无法打开旅程场景。请检查资源包后重试。");
+                if (error is RpcException { Error: ErrorCore.ERR_Cancel } canceled) ShowError(canceled.Message);
+                else if (openingJourney) ShowError("无法打开旅程场景。请检查资源包后重试。");
                 else if (!assetsReady) ShowError("资源准备失败。请检查资源包或网络后重试。");
                 else if (error is RpcException rpc && rpc.Error == ErrorCode.ERR_WechatLogin) ShowError(rpc.Message);
                 else ShowError("无法登录或读取进度。请确认服务端已启动，再试一次。");
@@ -125,6 +125,7 @@ public class LoginPanel : MonoBehaviour
         }
         finally
         {
+            if (!journeyOpened) ((ClientSenderComponent)loginSession)?.Dispose();
             if (this != null)
             {
                 loggingIn = false;
@@ -135,28 +136,8 @@ public class LoginPanel : MonoBehaviour
         }
     }
 
-    private static async Task<AdventureReply> SendAdventure(ClientSenderComponent sender, string catalogVersion,
-        AdventureCommand command, long revision, string commandId)
-    {
-        if (sender.IsDisposed) throw new InvalidOperationException("登录会话已关闭。");
-        using C2G_CapybaraAdventure request = C2G_CapybaraAdventure.Create();
-        request.CatalogVersion = catalogVersion;
-        request.CommandId = commandId;
-        request.ExpectedRevision = revision;
-        request.Action = (int)command.Action;
-        request.Id = command.Id;
-        request.Option = command.Option;
-        request.Currency = command.Currency;
-        request.Cost = command.Cost;
-        request.Draws = command.Draws;
-        using G2C_CapybaraAdventure response = await sender.Call(request, false) as G2C_CapybaraAdventure;
-        if (response == null) throw new InvalidOperationException("服务器未返回旅程快照。");
-        return new AdventureReply(response.Error, response.Message, response.Revision, response.GameDayTicks,
-            response.StateJson, response.ResultJson);
-    }
-
     private async Task OpenJourney(AdventureCatalog catalog, (Adventure Camp, Adventure PendingJourney) entry, long snapshotRevision,
-        Func<AdventureCommand, long, string, Task<AdventureReply>> send, string playerName)
+        EntityRef<ClientSenderComponent> loginSession, string playerName)
     {
         loginScene = gameObject.scene;
         hiddenRoots = loginScene.GetRootGameObjects().Where(root => root.activeSelf).ToArray();
@@ -165,11 +146,16 @@ public class LoginPanel : MonoBehaviour
         try
         {
             journeyScene = await GameAssets.LoadJourneySceneAsync();
+            if (this == null || !loginScene.isLoaded || (ClientSenderComponent)loginSession == null)
+                throw new RpcException(ErrorCore.ERR_Cancel, "登录会话已关闭，请重新登录。");
+
             SceneManager.SetActiveScene(journeyScene.Scene);
             var screen = journeyScene.Scene.GetRootGameObjects().Select(root => root.GetComponentInChildren<AdventureScreen>())
                 .FirstOrDefault(view => view != null);
             if (screen == null) throw new InvalidOperationException("Adventure scene has no AdventureScreen.");
-            screen.Bind(catalog, entry, snapshotRevision, send, () => CloseJourney().Coroutine(), playerName);
+            screen.Bind(catalog, entry, snapshotRevision,
+                (command, revision, commandId) => AdventureClient.SendForViewAsync(loginSession, catalog.Version, command, revision, commandId),
+                () => CloseJourney(loginSession).Coroutine(), playerName);
         }
         catch
         {
@@ -178,7 +164,7 @@ public class LoginPanel : MonoBehaviour
         }
     }
 
-    private async ETTask CloseJourney()
+    private async ETTask CloseJourney(EntityRef<ClientSenderComponent> loginSession)
     {
         try
         {
@@ -186,16 +172,21 @@ public class LoginPanel : MonoBehaviour
         }
         finally
         {
-            ReturnToLogin();
+            ((ClientSenderComponent)loginSession)?.Dispose();
+            if (this != null) ReturnToLogin();
         }
     }
 
     private async Task RestoreLoginScene()
     {
-        SceneManager.SetActiveScene(loginScene);
         try
         {
-            if (journeyScene != null) await journeyScene.UnloadAsync();
+            if (journeyScene != null)
+            {
+                if (loginScene.isLoaded && SceneManager.GetActiveScene() == journeyScene.Scene)
+                    SceneManager.SetActiveScene(loginScene);
+                await journeyScene.UnloadAsync();
+            }
         }
         finally
         {
@@ -208,7 +199,6 @@ public class LoginPanel : MonoBehaviour
 
     private void ReturnToLogin()
     {
-        Init.Root?.RemoveComponent<ClientSenderComponent>();
         gameObject.SetActive(true);
         ResetFeedback();
         if (!useWechatAccount)

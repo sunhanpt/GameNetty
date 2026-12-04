@@ -15,20 +15,28 @@ namespace ET
             }
         }
 
-        public static async ETTask<long> Login(Scene root, string account, string password)
+        public static async ETTask<(long PlayerId, ClientSenderComponent Sender)> Login(Scene root, string account, string password)
         {
             root.RemoveComponent<ClientSenderComponent>();
-            
-            ClientSenderComponent clientSenderComponent = root.AddComponent<ClientSenderComponent>();
-            
-            long playerId = await clientSenderComponent.LoginAsync(account, password);
-            if (playerId == 0)
+            var sender = root.AddComponent<ClientSenderComponent>();
+            EntityRef<ClientSenderComponent> senderRef = sender;
+            try
             {
-                throw new RpcException(ErrorCore.ERR_RpcFail, "登录未返回有效的玩家 ID。");
+                long playerId = await sender.LoginAsync(account, password);
+                sender = senderRef;
+                if (sender == null)
+                    throw new RpcException(ErrorCore.ERR_Cancel, "登录会话已关闭。");
+                if (playerId == 0)
+                    throw new RpcException(ErrorCore.ERR_RpcFail, "登录未返回有效的玩家 ID。");
+
+                Log.Info($"Login success playerId:{playerId}");
+                return (playerId, sender);
             }
-            
-            Log.Info($"Login success playerId:{playerId}");
-            return playerId;
+            catch
+            {
+                ((ClientSenderComponent)senderRef)?.Dispose();
+                throw;
+            }
         }
     }
 }

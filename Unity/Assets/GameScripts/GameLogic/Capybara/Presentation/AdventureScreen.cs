@@ -289,7 +289,7 @@ namespace CapybaraRebuild
             AdventureResult result=null;
             if(command.Action==JourneyAction.ResolveEvent)
                 yield return ResolveForJournal(command,reply=>result=reply);
-            else yield return RunCommand(command,reply=>result=reply);
+            else yield return RunCommand(command,reply=>result=reply,onSuccess);
             busy=false;
             if(game.Phase!=Phase.Camp) ResetCampView();
             world.Refresh(game);

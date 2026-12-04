@@ -7,7 +7,6 @@ using MongoDB.Driver;
 namespace ET.Server
 {
     [MessageSessionHandler(SceneType.Gate)]
-    [FriendOf(typeof(DBComponent))]
     public sealed class C2G_CapybaraAdventureHandler : MessageSessionHandler<C2G_CapybaraAdventure, G2C_CapybaraAdventure>
     {
         private const int ActionRejected = 210101;
@@ -18,12 +17,12 @@ namespace ET.Server
         protected override async ETTask Run(Session session, C2G_CapybaraAdventure request, G2C_CapybaraAdventure response)
         {
             Player player = session.GetComponent<SessionPlayerComponent>()?.Player;
-            long sessionInstanceId = session.InstanceId;
-            if (!IsCurrentSession(session, player, sessionInstanceId))
+            if (!ValidateSession(session, player, response))
             {
-                Reject(response, ErrorCore.ERR_UnverifiedSessionSendMessage, "登录会话已失效，请重新登录。");
                 return;
             }
+            EntityRef<Session> sessionRef = session;
+            EntityRef<Player> playerRef = player;
 
             AdventureCatalog catalog = AdventureCatalog.Server;
             if (!string.Equals(request.CatalogVersion, catalog.Version, StringComparison.Ordinal))
@@ -38,15 +37,11 @@ namespace ET.Server
             try
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                var db = session.Root().GetComponent<DBManagerComponent>().GetZoneDB(session.Zone());
-                var collection = db.database.GetCollection<CapybaraProgress>("CapybaraProgress")
-                    .WithWriteConcern(WriteConcern.WMajority.With(journal: true));
-                var filters = Builders<CapybaraProgress>.Filter;
-                var account = filters.Eq(row => row.PlayerId, playerId);
-                CapybaraProgress progress = await collection.Find(account).FirstOrDefaultAsync(timeout.Token);
-                if (!IsCurrentSession(session, player, sessionInstanceId))
+                DBComponent db = session.Root().GetComponent<DBManagerComponent>().GetZoneDB(session.Zone());
+                EntityRef<DBComponent> dbRef = db;
+                CapybaraProgress progress = await CapybaraProgressStore.ReadAsync(db, playerId, timeout.Token);
+                if (!ValidateSession(sessionRef, playerRef, response))
                 {
-                    Reject(response, ErrorCore.ERR_UnverifiedSessionSendMessage, "登录会话已失效，请重新登录。");
                     return;
                 }
 
@@ -76,55 +71,27 @@ namespace ET.Server
                     return;
                 }
 
-                Save save = AdventureCatalog.Read<Save>(progress.StateJson);
-                if (save?.profile == null || save.version != 1)
-                    throw new InvalidOperationException($"Invalid Capybara save for player {playerId}");
-                var game = new Adventure(catalog.Data, save, null, () => gameDay);
-                var command = new AdventureCommand((JourneyAction)request.Action, request.Id, request.Option,
-                    request.Currency, request.Cost, request.Draws);
-                var result = game.Execute(command, RandomNumberGenerator.GetInt32(int.MaxValue));
-                if (result == null)
+                CapybaraProgress next = ExecuteCommand(catalog, progress, request, replayKey, gameDay);
+                if (next == null)
                 {
                     Reject(response, ActionRejected, "当前进度无法执行该操作。");
                     return;
                 }
 
-                var next = new CapybaraProgress
-                {
-                    PlayerId = playerId,
-                    Revision = progress.Revision + 1,
-                    StateJson = AdventureCatalog.Write(game.Save),
-                    LastCommandId = replayKey,
-                    LastResultJson = AdventureCatalog.Write(result)
-                };
-                if (!IsCurrentSession(session, player, sessionInstanceId))
-                {
-                    Reject(response, ErrorCore.ERR_UnverifiedSessionSendMessage, "登录会话已失效，请重新登录。");
-                    return;
-                }
-                var revision = account & filters.Eq(row => row.Revision, progress.Revision);
-                bool committed;
-                try
-                {
-                    var write = await collection.ReplaceOneAsync(revision, next,
-                        new ReplaceOptions { IsUpsert = progress.Revision == 0 }, timeout.Token);
-                    committed = write.MatchedCount == 1 || write.UpsertedId != null;
-                }
-                catch (MongoWriteException error) when (error.WriteError?.Category == ServerErrorCategory.DuplicateKey)
-                {
-                    committed = false;
-                }
+                bool committed = await CapybaraProgressStore.TrySaveAsync(GetDatabase(dbRef), progress.Revision, next, timeout.Token);
+                if (!ValidateSession(sessionRef, playerRef, response)) return;
+
                 if (!committed)
                 {
-                    next = await collection.Find(account).FirstAsync(timeout.Token);
+                    next = await CapybaraProgressStore.ReadAsync(GetDatabase(dbRef), playerId, timeout.Token);
+                    if (!ValidateSession(sessionRef, playerRef, response)) return;
+                    if (next == null)
+                    {
+                        RejectStorageUnavailable(response);
+                        return;
+                    }
                     if (!next.IsReplay(request.ExpectedRevision, operationId, replayKey))
                         Reject(response, RevisionConflict, "冒险进度已同步，请确认后重新操作。");
-                }
-                if (!IsCurrentSession(session, player, sessionInstanceId))
-                {
-                    response.StateJson = null;
-                    Reject(response, ErrorCore.ERR_UnverifiedSessionSendMessage, "登录会话已失效，请重新登录。");
-                    return;
                 }
                 WriteSnapshot(response, next);
                 if (response.Error == 0) response.ResultJson = next.LastResultJson;
@@ -132,14 +99,57 @@ namespace ET.Server
             catch (Exception error) when (error is MongoException or TimeoutException or OperationCanceledException)
             {
                 Log.Error($"capybara storage unavailable for player={playerId}: {error.GetType().Name}");
-                response.StateJson = null;
-                Reject(response, StorageUnavailable, "暂时无法读取或保存进度，请重试。");
+                RejectStorageUnavailable(response);
             }
         }
 
-        private static bool IsCurrentSession(Session session, Player player, long sessionInstanceId) =>
-            player != null && !player.IsDisposed && session.InstanceId == sessionInstanceId &&
-            player.GetComponent<PlayerSessionComponent>()?.Session == session;
+        private static CapybaraProgress ExecuteCommand(AdventureCatalog catalog, CapybaraProgress progress,
+            C2G_CapybaraAdventure request, string replayKey, DateTime gameDay)
+        {
+            Save save = AdventureCatalog.Read<Save>(progress.StateJson);
+            if (save?.profile == null || save.version != 1)
+                throw new InvalidOperationException($"Invalid Capybara save for player {progress.PlayerId}");
+
+            var game = new Adventure(catalog.Data, save, null, () => gameDay);
+            var command = new AdventureCommand((JourneyAction)request.Action, request.Id, request.Option,
+                request.Currency, request.Cost, request.Draws);
+            AdventureResult result = game.Execute(command, RandomNumberGenerator.GetInt32(int.MaxValue));
+            if (result == null) return null;
+
+            return new CapybaraProgress
+            {
+                PlayerId = progress.PlayerId,
+                Revision = progress.Revision + 1,
+                StateJson = AdventureCatalog.Write(game.Save),
+                LastCommandId = replayKey,
+                LastResultJson = AdventureCatalog.Write(result)
+            };
+        }
+
+        private static bool ValidateSession(Session session, Player player, G2C_CapybaraAdventure response)
+        {
+            if (session != null && !session.IsDisposed && player != null && !player.IsDisposed &&
+                player.GetComponent<PlayerSessionComponent>()?.Session == session)
+            {
+                return true;
+            }
+
+            response.StateJson = null;
+            Reject(response, ErrorCore.ERR_UnverifiedSessionSendMessage, "登录会话已失效，请重新登录。");
+            return false;
+        }
+
+        private static DBComponent GetDatabase(EntityRef<DBComponent> dbRef)
+        {
+            DBComponent db = dbRef;
+            return db ?? throw new OperationCanceledException("The adventure database component has been disposed.");
+        }
+
+        private static void RejectStorageUnavailable(G2C_CapybaraAdventure response)
+        {
+            response.StateJson = null;
+            Reject(response, StorageUnavailable, "暂时无法读取或保存进度，请重试。");
+        }
 
         private static void WriteSnapshot(G2C_CapybaraAdventure response, CapybaraProgress progress)
         {

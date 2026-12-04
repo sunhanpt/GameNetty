@@ -38,8 +38,17 @@ namespace ET
 
         public static async ETTask<long> LoginAsync(this ClientSenderComponent self, string account, string password)
         {
-            self.fiberId = await FiberManager.Instance.Create(SchedulerType.Main, 0, SceneType.NetClient, ""); 
-            self.netClientActorId = new ActorId(self.Fiber().Process, self.fiberId);
+            EntityRef<ClientSenderComponent> senderRef = self;
+            int fiberId = await FiberManager.Instance.Create(SchedulerType.Main, 0, SceneType.NetClient, "");
+            self = senderRef;
+            if (self == null)
+            {
+                await FiberManager.Instance.Remove(fiberId);
+                throw new RpcException(ErrorCore.ERR_Cancel, "登录会话已关闭。");
+            }
+
+            self.fiberId = fiberId;
+            self.netClientActorId = new ActorId(self.Fiber().Process, fiberId);
 
             Main2NetClient_Login main2NetClientLogin = Main2NetClient_Login.Create();
             main2NetClientLogin.OwnerFiberId = self.Fiber().Id;
@@ -63,7 +72,13 @@ namespace ET
             A2NetClient_Request a2NetClientRequest = A2NetClient_Request.Create();
             a2NetClientRequest.MessageObject = request;
             using A2NetClient_Response a2NetClientResponse = await self.Root().GetComponent<ProcessInnerSender>().Call(self.netClientActorId, a2NetClientRequest) as A2NetClient_Response;
-            IResponse response = a2NetClientResponse.MessageObject;
+            IResponse response = a2NetClientResponse?.MessageObject;
+            if (response == null)
+            {
+                int error = a2NetClientResponse?.Error ?? 0;
+                throw new RpcException(error == 0 ? ErrorCore.ERR_RpcFail : error,
+                    a2NetClientResponse?.Message ?? "网络会话未返回响应。");
+            }
                         
             if (response.Error == ErrorCore.ERR_MessageTimeout)
             {

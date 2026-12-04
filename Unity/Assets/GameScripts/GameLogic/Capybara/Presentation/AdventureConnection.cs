@@ -36,9 +36,7 @@ namespace CapybaraRebuild
         private Action leaveAdventure;
         private long revision;
         private bool syncRequired;
-        private AdventureCommand pendingCommand;
-        private string pendingCommandId;
-        private long pendingRevision;
+        private (AdventureCommand Command, long Revision, string Id, Action<AdventureResult> OnSuccess)? pendingCommand;
         private Adventure journeyToResume;
 
         public static async Task<(Adventure Camp, Adventure PendingJourney)> PrepareCampEntryAsync(AdventureCatalog catalog, AdventureReply snapshot,
@@ -128,6 +126,8 @@ namespace CapybaraRebuild
             game = entry.Camp;
             journeyToResume = entry.PendingJourney;
             revision = snapshotRevision;
+            pendingCommand = null;
+            syncRequired = false;
             error = null;
             world.Refresh(game);
             Refresh();
@@ -169,7 +169,7 @@ namespace CapybaraRebuild
             });
         }
 
-        private IEnumerator RunCommand(AdventureCommand command, Action<AdventureResult> completed)
+        private IEnumerator RunCommand(AdventureCommand command, Action<AdventureResult> completed, Action<AdventureResult> onSuccess = null)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (normalAdventure != null)
@@ -178,15 +178,12 @@ namespace CapybaraRebuild
                 yield break;
             }
 #endif
-            if (pendingCommandId == null && command.Action != JourneyAction.Snapshot)
-            {
-                pendingCommand = command;
-                pendingCommandId = Guid.NewGuid().ToString("N");
-                pendingRevision = revision;
-            }
+            if (!pendingCommand.HasValue && command.Action != JourneyAction.Snapshot)
+                pendingCommand = (command, revision, Guid.NewGuid().ToString("N"), onSuccess);
 
-            var task = sendCommand(pendingCommandId == null ? command : pendingCommand,
-                pendingCommandId == null ? revision : pendingRevision, pendingCommandId);
+            var task = pendingCommand is { } request
+                ? sendCommand(request.Command, request.Revision, request.Id)
+                : sendCommand(command, revision, null);
             while (!task.IsCompleted) yield return null;
             if (task.IsFaulted || task.IsCanceled)
             {
@@ -198,15 +195,19 @@ namespace CapybaraRebuild
             }
 
             var reply = task.Result;
-            Adventure next = null;
+            if (string.IsNullOrEmpty(reply.StateJson))
+            {
+                error = string.IsNullOrWhiteSpace(reply.Message) ? "服务器未返回进度，请重试同步。" : reply.Message;
+                syncRequired = true;
+                completed(null);
+                yield break;
+            }
+
+            Adventure next;
             AdventureResult result = null;
             try
             {
-                if (!string.IsNullOrEmpty(reply.StateJson))
-                {
-                    next = ReadSnapshot(catalog, reply);
-                }
-                else syncRequired = true;
+                next = ReadSnapshot(catalog, reply);
                 error = reply.Error == 0 ? null : reply.Message;
                 if (reply.Error == 0)
                     result = string.IsNullOrEmpty(reply.ResultJson) ? new AdventureResult() :
@@ -221,26 +222,23 @@ namespace CapybaraRebuild
                 yield break;
             }
 
-            if (next != null)
+            var prepare = PrepareViewAsync(next, ShowAssetStatus);
+            if (!prepare.IsCompleted && assetStatus == null) ShowAssetStatus("正在加载下一段游戏资源…");
+            while (!prepare.IsCompleted) yield return null;
+            ShowAssetStatus(null);
+            if (prepare.IsFaulted || prepare.IsCanceled)
             {
-                var prepare = PrepareViewAsync(next, ShowAssetStatus);
-                if (!prepare.IsCompleted && assetStatus == null) ShowAssetStatus("正在加载下一段游戏资源…");
-                while (!prepare.IsCompleted) yield return null;
-                ShowAssetStatus(null);
-                if (prepare.IsFaulted || prepare.IsCanceled)
-                {
-                    error = "旅程资源加载失败，请重试同步。";
-                    syncRequired = true;
-                    if (prepare.Exception != null) Debug.LogWarning(prepare.Exception.GetBaseException().Message);
-                    completed(null);
-                    yield break;
-                }
-
-                game = next;
-                revision = reply.Revision;
-                pendingCommandId = null;
-                syncRequired = false;
+                error = "旅程资源加载失败，请重试同步。";
+                syncRequired = true;
+                if (prepare.Exception != null) Debug.LogWarning(prepare.Exception.GetBaseException().Message);
+                completed(null);
+                yield break;
             }
+
+            game = next;
+            revision = reply.Revision;
+            pendingCommand = null;
+            syncRequired = false;
             completed(result);
         }
 
@@ -248,10 +246,13 @@ namespace CapybaraRebuild
         {
             if (busy) yield break;
             busy = true;
-            yield return RunCommand(new AdventureCommand(JourneyAction.Snapshot), _ => { });
+            var onSuccess = pendingCommand?.OnSuccess;
+            AdventureResult result = null;
+            yield return RunCommand(new AdventureCommand(JourneyAction.Snapshot), reply => result = reply);
             busy = false;
             world.Refresh(game);
-            Refresh(true);
+            if (result != null && onSuccess != null) onSuccess(result);
+            else Refresh(true);
         }
 
         private void LeaveAdventure()
