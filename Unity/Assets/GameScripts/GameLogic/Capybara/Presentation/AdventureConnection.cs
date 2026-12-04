@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 using static CapybaraRebuild.GameAssets;
 
 namespace CapybaraRebuild
@@ -32,6 +31,7 @@ namespace CapybaraRebuild
     public sealed partial class AdventureScreen
     {
         private AdventureCatalog catalog;
+        private string displayName = "冒险家";
         private Func<AdventureCommand, long, string, Task<AdventureReply>> sendCommand;
         private Action leaveAdventure;
         private long revision;
@@ -39,14 +39,16 @@ namespace CapybaraRebuild
         private AdventureCommand pendingCommand;
         private string pendingCommandId;
         private long pendingRevision;
+        private Adventure journeyToResume;
 
-        public static async Task<Adventure> PrepareSnapshotAsync(AdventureCatalog catalog, AdventureReply snapshot,
+        public static async Task<(Adventure Camp, Adventure PendingJourney)> PrepareCampEntryAsync(AdventureCatalog catalog, AdventureReply snapshot,
             Action<string> report = null)
         {
             var preparedGame = ReadSnapshot(catalog, snapshot);
             await PrepareUiAsync(UiGroup.Camp, report);
-            await PrepareViewAsync(preparedGame, report);
-            return preparedGame;
+            return preparedGame.Phase == Phase.Camp
+                ? (preparedGame, null)
+                : (ReadSnapshot(catalog, snapshot, campOnly: true), preparedGame);
         }
 
         private static async Task PrepareViewAsync(Adventure adventure, Action<string> report = null)
@@ -114,29 +116,57 @@ namespace CapybaraRebuild
                 if (parent != null && parent.gameObject.activeInHierarchy) DrawLearnedSkills(parent);
             });
 
-        public void Bind(AdventureCatalog activeCatalog, Adventure preparedGame, long snapshotRevision,
-            Func<AdventureCommand, long, string, Task<AdventureReply>> send, Action leave)
+        public void Bind(AdventureCatalog activeCatalog, (Adventure Camp, Adventure PendingJourney) entry, long snapshotRevision,
+            Func<AdventureCommand, long, string, Task<AdventureReply>> send, Action leave, string playerName)
         {
             InitializeView();
             if (world == null) throw new InvalidOperationException("Adventure scene is missing its serialized references.");
             catalog = activeCatalog;
             sendCommand = send;
             leaveAdventure = leave;
-            game = preparedGame;
+            displayName = playerName;
+            game = entry.Camp;
+            journeyToResume = entry.PendingJourney;
             revision = snapshotRevision;
             error = null;
             world.Refresh(game);
             Refresh();
         }
 
-        private static Adventure ReadSnapshot(AdventureCatalog catalog, AdventureReply reply)
+        private static Adventure ReadSnapshot(AdventureCatalog catalog, AdventureReply reply, bool campOnly = false)
         {
             var save = AdventureCatalog.Read<Save>(reply.StateJson);
             if (save?.version != 1 || save.profile == null)
                 throw new InvalidOperationException("Invalid adventure snapshot.");
+            if (campOnly) save.run = null;
             var serverDay = new DateTime(reply.GameDayTicks);
             var dayOffset = serverDay - DateTime.UtcNow.AddHours(8).Date;
             return new Adventure(catalog.Data, save, null, () => DateTime.UtcNow.AddHours(8).Date + dayOffset);
+        }
+
+        private Adventure PendingJourney
+        {
+            get
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (normalAdventure != null) return null;
+#endif
+                return journeyToResume;
+            }
+        }
+
+        private void ResumeJourney()
+        {
+            var journey = PendingJourney;
+            if (journey == null) return;
+            OpenWithAssets(() => PrepareViewAsync(journey, ShowAssetStatus), () =>
+            {
+                game = journey;
+                journeyToResume = null;
+                ResetCampView();
+                world.Refresh(game);
+                Refresh();
+            });
         }
 
         private IEnumerator RunCommand(AdventureCommand command, Action<AdventureResult> completed)
@@ -230,14 +260,6 @@ namespace CapybaraRebuild
             busy = true;
             if (leaveAdventure != null) leaveAdventure();
             else SceneManager.LoadScene("main");
-        }
-
-        private void AddSessionButton(RectTransform parent, string label, Action action,
-            (float x, float y, float right, float top) anchors)
-        {
-            var button = InstantiateUi("Widgets/ListAction", parent);
-            PlaceUi(button, anchors.x, anchors.y, anchors.right, anchors.top);
-            BindUiButton(button, label, action, true);
         }
     }
 }

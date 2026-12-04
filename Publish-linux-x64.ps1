@@ -29,7 +29,7 @@ foreach ($project in 'Server/Hotfix/Hotfix.csproj', 'Server/App/App.csproj') {
 }
 
 Copy-Item -LiteralPath (Join-Path $root 'Config') -Destination $destination -Recurse
-foreach ($required in 'Bin/App.dll', 'Bin/Hotfix.dll', 'Bin/CapybaraRules.dll', 'Config/Generate/AdventureChallengeConfigCategory.bytes') {
+foreach ($required in 'Bin/App.dll', 'Bin/Hotfix.dll', 'Bin/CapybaraRules.dll', 'Config/Generate/StartConfig/Localhost/StartSceneConfigCategory.bytes') {
     if (-not (Test-Path -LiteralPath (Join-Path $destination $required))) {
         throw "Release is missing $required."
     }

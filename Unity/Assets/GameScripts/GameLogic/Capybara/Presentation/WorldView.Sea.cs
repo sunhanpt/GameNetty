@@ -22,15 +22,6 @@ namespace CapybaraRebuild
             internal RawImage wake,hull,bowWaves;
         }
 
-        private RawImage CreateSeaLighting(RectTransform frame,string label)
-        {
-            var lighting=ImageAt(frame,Texture(label),(0,0,1,1));
-            lighting.name=label;
-            lighting.transform.SetSiblingIndex(UiChild(frame,"Arena").GetSiblingIndex());
-            lighting.enabled=false;
-            return lighting;
-        }
-
         private void ResetSeaScene(Adventure game,bool battle)
         {
             var run=IsSeaJourney && LandscapeId==DaytimeSeaMap?game.Run:null;

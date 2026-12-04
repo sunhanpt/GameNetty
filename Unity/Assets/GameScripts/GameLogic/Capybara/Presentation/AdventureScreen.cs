@@ -153,9 +153,10 @@ namespace CapybaraRebuild
             UpdateDamageStatisticsLayer();
             if(game==null)
             {
-                var caption=InstantiateUi("Widgets/LoadError",overlay).GetComponent<Text>();
+                var view=InstantiateUi("Widgets/LoadError",overlay);
+                var caption=UiChild(view,"Message").GetComponent<Text>();
                 if(error!=null) caption.text=error;
-                AddSessionButton(overlay,"前往登录",LeaveAdventure,(.32f,.28f,.68f,.33f));
+                UiChild(view,"Back to login").GetComponent<Button>().onClick.AddListener(LeaveAdventure);
                 return;
             }
             if(game.Phase==Phase.Camp) DrawCamp();
@@ -262,8 +263,9 @@ namespace CapybaraRebuild
             var caption=InstantiateUi("Widgets/SaveError",overlay).GetComponent<Text>();
             caption.text=error;
             if(!syncRequired) return;
-            AddSessionButton(overlay,"同步进度",()=>StartCoroutine(SyncProgress()),(.14f,.06f,.48f,.11f));
-            AddSessionButton(overlay,"返回登录",LeaveAdventure,(.52f,.06f,.86f,.11f));
+            var recovery=InstantiateUi("Widgets/SaveRecovery",overlay);
+            UiChild(recovery,"Sync").GetComponent<Button>().onClick.AddListener(()=>StartCoroutine(SyncProgress()));
+            UiChild(recovery,"Back to login").GetComponent<Button>().onClick.AddListener(LeaveAdventure);
         }
 
         private void Change(JourneyAction action, int id=0, int option=0, bool preserveScroll=false,
@@ -273,6 +275,11 @@ namespace CapybaraRebuild
         private void Change(AdventureCommand command,bool preserveScroll=false,Action<AdventureResult> onSuccess=null)
         {
             if(busy || syncRequired) return;
+            if(PendingJourney!=null)
+            {
+                ShowAssetStatus("请先继续并结算当前冒险。");
+                return;
+            }
             StartCoroutine(ChangeRoutine(command,preserveScroll,onSuccess));
         }
 
@@ -284,18 +291,17 @@ namespace CapybaraRebuild
                 yield return ResolveForJournal(command,reply=>result=reply);
             else yield return RunCommand(command,reply=>result=reply);
             busy=false;
-            if(game.Phase!=Phase.Camp)
-            {
-                campPicker=false;
-                campChallenges=false;
-                campMore=false;
-                campRewards=false;
-                campProfile=false;
-                campPage=CampPage.Adventure;
-            }
+            if(game.Phase!=Phase.Camp) ResetCampView();
             world.Refresh(game);
             if(result!=null && onSuccess!=null) onSuccess(result);
             else Refresh(preserveScroll);
+        }
+
+        private void ResetCampView()
+        {
+            campMore=campPicker=campChallenges=campProfile=campRewards=false;
+            campPage=CampPage.Adventure;
+            campPageDialog=null;
         }
 
         private void LayoutPortrait()
@@ -326,7 +332,7 @@ namespace CapybaraRebuild
             var chapter=game.CampChapter;
             if(campPage==CampPage.Adventure) DrawCampAdventure(chapter);
             else DrawCampPage();
-            if(campPage!=CampPage.Shop && campPage!=CampPage.Talent) DrawCampHeader();
+            if(campPage!=CampPage.Shop && campPage!=CampPage.Talent) DrawPlayerHud(true);
             DrawCampMenu();
             var gm=UiChild(overlay,"GM");
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -392,6 +398,7 @@ namespace CapybaraRebuild
 
         private void DrawJourney()
         {
+            DrawPlayerHud(false);
             var run=game.Run;
             var stats=UiChild(overlay,"Stats");
             experienceCaption=UiChild(stats,"Experience/Track/Value").GetComponent<Text>();
@@ -695,7 +702,7 @@ namespace CapybaraRebuild
             var panel=Modal("Retreat");
             UiChild(panel,"Resume").GetComponent<Button>().onClick.AddListener(()=>{paused=false;Refresh();});
             UiChild(panel,"Retreat").GetComponent<Button>().onClick.AddListener(()=>{paused=false;Change(JourneyAction.Abandon);});
-            AddSessionButton(panel,"返回登录",LeaveAdventure,(.29f,.02f,.71f,.13f));
+            UiChild(panel,"Back to login").GetComponent<Button>().onClick.AddListener(LeaveAdventure);
             var gm=UiChild(panel,"GM");
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             gm.GetComponent<Button>().onClick.AddListener(RequestGmMenu);
@@ -1051,9 +1058,7 @@ namespace CapybaraRebuild
         private void SwitchGmAdventure(Adventure adventure)
         {
             journalPreviousStats=null;
-            campPageDialog=null;
-            campMore=campPicker=campChallenges=campProfile=campRewards=false;
-            campPage=CampPage.Adventure;
+            ResetCampView();
             audioSource.Stop();
             game=adventure;
             world.Refresh(game);

@@ -18,7 +18,8 @@ public class LoginPanel : MonoBehaviour
     [SerializeField] private Text feedback;
     [SerializeField] private Text accountLabel;
     [SerializeField] private Text loginLabel;
-    [SerializeField] private Button demoButton;
+    private static readonly Color FeedbackColor = new Color32(174, 200, 183, 255);
+    private static readonly Color ErrorColor = new Color32(246, 159, 148, 255);
     private bool loggingIn;
     private bool useWechatAccount;
     private UnityScene loginScene;
@@ -27,8 +28,7 @@ public class LoginPanel : MonoBehaviour
 
     private void Start()
     {
-        loginBtn.onClick.AddListener(() => LoginAsync(false).Coroutine());
-        demoButton.onClick.AddListener(() => LoginAsync(true).Coroutine());
+        loginBtn.onClick.AddListener(() => LoginAsync().Coroutine());
         useWechatAccount = LoginHelper.UsesWechatAccount;
         if (useWechatAccount)
         {
@@ -42,17 +42,17 @@ public class LoginPanel : MonoBehaviour
 
         account.onEndEdit.AddListener(_ =>
         {
-            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) LoginAsync(false).Coroutine();
+            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) LoginAsync().Coroutine();
         });
     }
 
     private IEnumerator LoginWithWechatOnStart()
     {
         yield return new WaitUntil(() => Init.Root != null);
-        LoginAsync(false).Coroutine();
+        LoginAsync().Coroutine();
     }
 
-    private async ETTask LoginAsync(bool frameworkDemo)
+    private async ETTask LoginAsync()
     {
         if (loggingIn) return;
         if (Init.Root == null)
@@ -70,9 +70,8 @@ public class LoginPanel : MonoBehaviour
         loggingIn = true;
         account.interactable = false;
         loginBtn.interactable = false;
-        demoButton.interactable = false;
         loginLabel.text = "连接中…";
-        feedback.color = AdventureUi.Muted;
+        feedback.color = FeedbackColor;
         feedback.text = "正在连接服务器…";
         Scene root = Init.Root;
         bool assetsReady = false;
@@ -84,44 +83,32 @@ public class LoginPanel : MonoBehaviour
                 if (this != null) feedback.text = status;
             }
 
-            if (frameworkDemo) await GameAssets.PrepareDemoAsync(ReportAssets);
-            else await GameAssets.PrepareCatalogAsync(ReportAssets);
+            await GameAssets.PrepareCatalogAsync(ReportAssets);
             if (this == null) return;
             assetsReady = true;
             feedback.text = useWechatAccount ? "正在使用微信账号登录…" : "正在连接服务器…";
-            await LoginHelper.Login(root, useWechatAccount ? string.Empty : account.text.Trim(), string.Empty);
+            string loginAccount = useWechatAccount ? string.Empty : account.text.Trim();
+            long playerId = await LoginHelper.Login(root, loginAccount, string.Empty);
             if (this == null) return;
             feedback.text = "正在读取冒险进度…";
             ClientSenderComponent sender = root.GetComponent<ClientSenderComponent>();
-            if (frameworkDemo)
+            var catalog = AdventureCatalog.Load();
+            Task<AdventureReply> Send(AdventureCommand command, long revision, string commandId) =>
+                SendAdventure(sender, catalog.Version, command, revision, commandId);
+            var snapshot = await Send(new AdventureCommand(JourneyAction.Snapshot), 0, null);
+            if (snapshot.Error != 0)
             {
-                C2G_Adventure request = C2G_Adventure.Create();
-                G2C_Adventure snapshot = await sender.Call(request, false) as G2C_Adventure;
-                if (snapshot == null || snapshot.Error != 0 || snapshot.PlayerId == 0)
-                    throw new InvalidOperationException(snapshot?.Message ?? "无法读取冒险快照。");
-                if (this == null) return;
-                AdventurePanel.Open(transform.parent, feedback.font, sender, snapshot, ReturnToLogin);
-                gameObject.SetActive(false);
+                root.RemoveComponent<ClientSenderComponent>();
+                ShowError(snapshot.Message);
+                return;
             }
-            else
-            {
-                var catalog = AdventureCatalog.Load();
-                Task<AdventureReply> Send(AdventureCommand command, long revision, string commandId) =>
-                    SendAdventure(sender, catalog.Version, command, revision, commandId);
-                var snapshot = await Send(new AdventureCommand(JourneyAction.Snapshot), 0, null);
-                if (snapshot.Error != 0)
-                {
-                    root.RemoveComponent<ClientSenderComponent>();
-                    ShowError(snapshot.Message);
-                    return;
-                }
-                if (this == null) return;
-                openingJourney = true;
-                Adventure preparedGame = await AdventureScreen.PrepareSnapshotAsync(catalog, snapshot, ReportAssets);
-                if (this == null) return;
-                feedback.text = "正在进入旅程场景…";
-                await OpenJourney(catalog, preparedGame, snapshot.Revision, Send);
-            }
+            if (this == null) return;
+            openingJourney = true;
+            var entry = await AdventureScreen.PrepareCampEntryAsync(catalog, snapshot, ReportAssets);
+            if (this == null) return;
+            feedback.text = "正在进入营地…";
+            string playerName = useWechatAccount ? $"Capybara{playerId % 1_000_000_000:D9}" : loginAccount;
+            await OpenJourney(catalog, entry, snapshot.Revision, Send, playerName);
             feedback.text = string.Empty;
         }
         catch (Exception error)
@@ -143,7 +130,6 @@ public class LoginPanel : MonoBehaviour
                 loggingIn = false;
                 account.interactable = true;
                 loginBtn.interactable = true;
-                demoButton.interactable = true;
                 loginLabel.text = useWechatAccount ? "微信登录" : "进入营地";
             }
         }
@@ -169,8 +155,8 @@ public class LoginPanel : MonoBehaviour
             response.StateJson, response.ResultJson);
     }
 
-    private async Task OpenJourney(AdventureCatalog catalog, Adventure preparedGame, long snapshotRevision,
-        Func<AdventureCommand, long, string, Task<AdventureReply>> send)
+    private async Task OpenJourney(AdventureCatalog catalog, (Adventure Camp, Adventure PendingJourney) entry, long snapshotRevision,
+        Func<AdventureCommand, long, string, Task<AdventureReply>> send, string playerName)
     {
         loginScene = gameObject.scene;
         hiddenRoots = loginScene.GetRootGameObjects().Where(root => root.activeSelf).ToArray();
@@ -183,7 +169,7 @@ public class LoginPanel : MonoBehaviour
             var screen = journeyScene.Scene.GetRootGameObjects().Select(root => root.GetComponentInChildren<AdventureScreen>())
                 .FirstOrDefault(view => view != null);
             if (screen == null) throw new InvalidOperationException("Adventure scene has no AdventureScreen.");
-            screen.Bind(catalog, preparedGame, snapshotRevision, send, () => CloseJourney().Coroutine());
+            screen.Bind(catalog, entry, snapshotRevision, send, () => CloseJourney().Coroutine(), playerName);
         }
         catch
         {
@@ -231,13 +217,13 @@ public class LoginPanel : MonoBehaviour
 
     private void ResetFeedback()
     {
-        feedback.color = AdventureUi.Muted;
+        feedback.color = FeedbackColor;
         feedback.text = useWechatAccount ? "使用同一微信账号可继续上次保存的冒险。" : "使用同一账号可继续上次保存的冒险。";
     }
 
     private void ShowError(string text)
     {
-        feedback.color = AdventureUi.Warning;
+        feedback.color = ErrorColor;
         feedback.text = text;
     }
 }

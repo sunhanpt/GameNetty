@@ -8,7 +8,6 @@ WORKDIR /src
 COPY Share/ Share/
 COPY Server/ Server/
 COPY Config/ Config/
-COPY Unity/Assets/GameScripts/GameProto/AdventureProtocol.cs Unity/Assets/GameScripts/GameProto/
 COPY Unity/Assets/GameScripts/GameLogic/Capybara/Rules/ Unity/Assets/GameScripts/GameLogic/Capybara/Rules/
 COPY Unity/Assets/HotUpdate/Config/GameData.json Unity/Assets/HotUpdate/Config/OfflineJourneyStops.json Unity/Assets/HotUpdate/Config/JourneyEventModels.json Unity/Assets/HotUpdate/Config/
 

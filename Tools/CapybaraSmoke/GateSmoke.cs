@@ -15,6 +15,7 @@ internal static class GateSmoke
         var account = "capybara-smoke-" + Guid.NewGuid().ToString("N");
         var cancellation = timeout.Token;
         int rpcId = 0;
+        long playerId = 0;
 
         using var route = JsonDocument.Parse(await http.GetStringAsync(new Uri(router, "/get_router"), cancellation));
         string realmAddress = route.RootElement.EnumerateObject().Single(field =>
@@ -68,11 +69,8 @@ internal static class GateSmoke
             var persisted = await Call(returned, Request(JourneyAction.Snapshot, 0));
             Require(persisted.Error == 0 && persisted.Revision == settled.Revision && persisted.StateJson == settled.StateJson,
                 "Restore settled account after login");
-            var demo = await Exchange<C2G_Adventure, G2C_Adventure>(returned, new C2G_Adventure { RpcId = ++rpcId },
-                AdventureMessage.C2G_Adventure, AdventureMessage.G2C_Adventure, cancellation);
-            Require(demo.Error == 0 && demo.Revision == 0, "Independent framework demo save");
         }
-        Console.WriteLine("PASS Reconnect, concurrent turntable and battle commands, settlement and independent demo save.");
+        Console.WriteLine("PASS Stable player ID, reconnect, concurrent turntable and battle commands, and settlement.");
 
         async Task<ClientWebSocket> Login()
         {
@@ -90,6 +88,8 @@ internal static class GateSmoke
                     new C2G_LoginGate { RpcId = ++rpcId, Key = ticket.Key, GateId = ticket.GateId },
                     OuterMessage.C2G_LoginGate, OuterMessage.G2C_LoginGate, cancellation);
                 Require(login.Error == 0 && login.PlayerId != 0, $"Gate login ({login.Error})");
+                if (playerId == 0) playerId = login.PlayerId;
+                Require(login.PlayerId == playerId, "Stable player ID across logins");
                 return gate;
             }
             catch

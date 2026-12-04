@@ -12,7 +12,6 @@
 | 玩家、怪物及事件 Spine | HotUpdate/SpineActors、HotUpdate/EnemyRigs | actor、enemy，每个角色或怪物模型的骨骼、图集与覆盖配置同包 |
 | 战斗特效及音频 | HotUpdate/Reference/CombatEffects、HotUpdate/Audio | effect、audio，按目录打包 |
 | 玩法配置 | HotUpdate/Config | rules，三份旅程规则表一起打包 |
-| 框架演示 | HotUpdate/Adventure | demo，按各演示地图及界面打包 |
 
 主场景 Assets/Scenes/main.unity、登录封面、Router 地址和资源服务器地址随 Player 发布。团结编辑器默认使用模拟模式读取工程资源，可以通过 YooAsset 菜单切换到本地 Bundle。
 
@@ -38,6 +37,8 @@
 微信 SDK 导出完成后会运行 [WeixinExportFiles.cs](../../Unity/Assets/Editor/GameNettyAssets/WeixinExportFiles.cs)。如果导出目录缺少 `plugins/check-update.js`，它会从当前安装的 SDK 模板复制一份，避免微信开发者工具在复用项目目录时因找不到该文件而上传失败。只有 SDK 配置启用更新提示时，入口脚本才会引用它。
 
 ## 构建和发布
+
+主游戏 UI 位于 `Assets/HotUpdate/UI`。调整 Prefab 的节点或脚本绑定后，随匹配的客户端一起验证新版资源包。登录界面位于 `Assets/Prefabs`，随客户端构建。
 
 1. 在团结编辑器中切到要发布的平台，执行 **GameNetty → YooAsset → Build Content**。构建产物位于 Unity/Bundles/<平台>/GameNetty/<版本>，同一份资源会复制到 Unity/Assets/StreamingAssets/yoo/GameNetty，供首次构建 Player 使用。各平台分别构建。
 2. 构建 Player 前在 GameAssetDelivery.json 配置对应平台的 COS 目录。微信小游戏优先使用 weixinCosRoot，其余平台使用 cosRoot。未配置远程地址时使用内置资源。

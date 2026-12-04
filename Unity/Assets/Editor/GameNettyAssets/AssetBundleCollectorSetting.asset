@@ -339,16 +339,3 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags:
         UserData:
-    - GroupName: FrameworkDemo
-      GroupDesc:
-      AssetTags: demo
-      ActiveRuleName: EnableGroup
-      Collectors:
-      - CollectPath: Assets/HotUpdate/Adventure
-        CollectorGUID: 7041a1512c6549b78cc8fec4b279cb77
-        CollectorType: 0
-        AddressRuleName: GameAssetAddress
-        PackRuleName: PackDirectory
-        FilterRuleName: CollectAll
-        AssetTags:
-        UserData:

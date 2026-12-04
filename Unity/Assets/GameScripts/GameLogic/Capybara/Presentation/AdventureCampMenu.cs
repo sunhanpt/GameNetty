@@ -24,24 +24,31 @@ namespace CapybaraRebuild
         private RectTransform campUnlockNotice;
         private bool campMore, campRewards, campProfile;
 
-        private void DrawCampHeader()
+        private void DrawPlayerHud(bool camp)
         {
-            var header=MountPart(overlay, "CampMenu/DrawCampHeader/Camp resources");
-            MountSprite(header, "CampMenu/DrawCampHeader/bg_frame", viewportScale: true);
-            MountSprite(header, "CampMenu/DrawCampHeader/info_bg", viewportScale: true);
-            MountSprite(header, "CampMenu/DrawCampHeader/name_bg", viewportScale: true);
-            var avatar=MountSprite(header, "CampMenu/DrawCampHeader/frame_Capybara");
-            MountSprite(header, "CampMenu/DrawCampHeader/Frame_Normal");
-            BindButton(avatar,OpenCampProfile);
-            MountText(header, "CampMenu/DrawCampHeader/冒险家");
+            var header=InstantiateUi("Widgets/PlayerHud",overlay);
+            float sliceScale=OutputWidth/portrait.sizeDelta.x;
+            UiChild(header,"bg_frame").GetComponent<Image>().pixelsPerUnitMultiplier=sliceScale;
+            UiChild(header,"info_bg").GetComponent<Image>().pixelsPerUnitMultiplier=sliceScale;
+            UiChild(header,"name_bg").GetComponent<Image>().pixelsPerUnitMultiplier=sliceScale;
+            var avatar=UiChild(header,"Avatar").GetComponent<Image>();
+            if(camp) BindButton(avatar,OpenCampProfile);
+            else
+            {
+                avatar.GetComponent<Button>().enabled=false;
+                avatar.raycastTarget=false;
+            }
+            UiChild(header,"Name").GetComponent<Text>().text=displayName;
             string rank=game.CurrentTalent?.name ?? game.TalentStages.LastOrDefault()?.name ?? "学徒-1阶";
-            MountText(header, "CampMenu/DrawCampHeader/CampLabel", value: rank);
-            MountSprite(header, "CampMenu/DrawCampHeader/icon_combat");
-            MountText(header, "CampMenu/DrawCampHeader/—");
-            var currencies=InstantiateUi("Widgets/CampCurrencies",header);
-            BindCampCurrency(UiChild(currencies,"Stamina"),$"{game.Profile.stamina}/30",OpenCampProfile);
-            BindCampCurrency(UiChild(currencies,"Gems"),game.ItemCount(2).ToString(),OpenCampShop);
-            BindCampCurrency(UiChild(currencies,"Gold"),game.Profile.gold.ToString(),OpenCampShop);
+            UiChild(header,"Rank").GetComponent<Text>().text=rank;
+            var stats=game.Player();
+            // Display rating based on current combat attributes.
+            long power=stats.Stat("HPMax")/10L+5L*(stats.Stat("Attack")+(long)stats.Stat("Defence"));
+            UiChild(header,"Power").GetComponent<Text>().text=power.ToString();
+            var currencies=UiChild(header,"CampCurrencies");
+            BindCampCurrency(UiChild(currencies,"Stamina"),$"{game.Profile.stamina}/30",camp?OpenCampProfile:null);
+            BindCampCurrency(UiChild(currencies,"Gems"),game.ItemCount(2).ToString(),camp?OpenCampShop:null);
+            BindCampCurrency(UiChild(currencies,"Gold"),game.Profile.gold.ToString(),camp?OpenCampShop:null);
         }
 
         private void OpenCampProfile() => OpenWithAssets(
@@ -52,20 +59,32 @@ namespace CapybaraRebuild
         {
             var panel=Modal("PlayerProfile");
             var stats=game.Player();
-            MountText(panel, "CampMenu/DrawCampProfile/冒险家");
+            var name=MountText(panel, "CampMenu/DrawCampProfile/冒险家");
+            name.supportRichText=false;
+            name.text=displayName;
             MountText(panel, "CampMenu/DrawCampProfile/Text", value: $"生命 {stats.Stat("HPMax")}   攻击 {stats.Stat("Attack")}   防御 {stats.Stat("Defence")}");
             MountButton(panel, "CampMenu/DrawCampProfile/休整", action: ()=>{campProfile=false;Change(JourneyAction.Rest);}, enabled: game.Profile.stamina<30);
             MountButton(panel, "CampMenu/DrawCampProfile/关闭", action: ()=>{campProfile=false;Refresh();}, enabled: true);
-            AddSessionButton(panel,"返回登录",LeaveAdventure,(.3f,.08f,.7f,.2f));
+            UiChild(panel,"Back to login").GetComponent<Button>().onClick.AddListener(LeaveAdventure);
         }
 
         private void BindCampCurrency(RectTransform currency,string value,System.Action action)
         {
             var plate=UiChild(currency,"Plate");
             plate.GetComponent<Image>().pixelsPerUnitMultiplier=OutputWidth/portrait.sizeDelta.x;
-            plate.GetComponent<Button>().onClick.AddListener(()=>action());
-            UiChild(currency,"Currency icon").GetComponent<Button>().onClick.AddListener(()=>action());
             UiChild(currency,"Value").GetComponent<Text>().text=value;
+            var icon=UiChild(currency,"Currency icon");
+            if(action!=null)
+            {
+                plate.GetComponent<Button>().onClick.AddListener(()=>action());
+                icon.GetComponent<Button>().onClick.AddListener(()=>action());
+                return;
+            }
+            plate.GetComponent<Button>().enabled=false;
+            icon.GetComponent<Button>().enabled=false;
+            plate.GetComponent<Image>().raycastTarget=false;
+            icon.GetComponent<Image>().raycastTarget=false;
+            UiChild(currency,"Plus").gameObject.SetActive(false);
         }
 
         private void OpenCampShop()=>SelectCampPage(CampPage.Shop,CampLockMessage(CampPage.Shop));
@@ -96,6 +115,12 @@ namespace CapybaraRebuild
 
             var start=MountSprite(overlay, "CampMenu/DrawCampAdventure/uimain_btn_fight", viewportScale: true);
             start.name="Start adventure";
+            if(PendingJourney is Adventure pending)
+            {
+                BindButton(start,ResumeJourney);
+                MountText(start.rectTransform, "CampMenu/DrawCampAdventure/开始", value: pending.Phase==Phase.Result?"查看结算":"继续冒险");
+                return;
+            }
             BindButton(start,()=>Change(JourneyAction.Start,chapter.id),game.CanStartChapter(chapter));
             MountText(start.rectTransform, "CampMenu/DrawCampAdventure/开始");
             MountSprite(overlay, "CampMenu/DrawCampAdventure/icon_energy");

@@ -14,9 +14,6 @@ Unity/*
 Unity/Assets/*
 !Unity/Assets/GameScripts/
 Unity/Assets/GameScripts/*
-!Unity/Assets/GameScripts/GameProto/
-Unity/Assets/GameScripts/GameProto/*
-!Unity/Assets/GameScripts/GameProto/AdventureProtocol.cs
 !Unity/Assets/GameScripts/GameLogic/
 Unity/Assets/GameScripts/GameLogic/*
 !Unity/Assets/GameScripts/GameLogic/Capybara/

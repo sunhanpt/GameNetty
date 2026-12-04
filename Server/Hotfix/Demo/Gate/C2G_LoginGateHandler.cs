@@ -28,11 +28,10 @@ namespace ET.Server
                 if (player == null)
                 {
                     DBComponent db = root.GetComponent<DBManagerComponent>().GetZoneDB(root.Zone());
-                    AdventureProgress progress = await AdventureProgressStore.GetOrCreate(
-                        AdventureProgressStore.GetCollection(db), account, IdGenerater.Instance.GenerateId());
+                    long playerId = await PlayerIdentityStore.GetOrCreate(db, account);
                     if (session.InstanceId != sessionInstanceId) return;
 
-                    player = playerComponent.AddChildWithId<Player, string>(progress.PlayerId, account);
+                    player = playerComponent.AddChildWithId<Player, string>(playerId, account);
                     try
                     {
                         PlayerSessionComponent playerSession = player.AddComponent<PlayerSessionComponent>();

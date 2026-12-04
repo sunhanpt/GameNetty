@@ -112,6 +112,7 @@ RectTransform:
   - {fileID: 1097}
   - {fileID: 1161}
   - {fileID: 1225}
+  - {fileID: 1261}
   m_Father: {fileID: 1001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.13, y: 0.25}
@@ -810,3 +811,45 @@ MonoBehaviour:
     m_VerticalOverflow: 0
     m_LineSpacing: 1
   m_Text: "GM 选关"
+--- !u!1001 &1260
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1033}
+    m_Modifications:
+    - target: {fileID: 1000, guid: 683dcfeaa874edb853a349ed568160fa, type: 3}
+      propertyPath: m_Name
+      value: Back to login
+      objectReference: {fileID: 0}
+    - target: {fileID: 1035, guid: 683dcfeaa874edb853a349ed568160fa, type: 3}
+      propertyPath: m_Text
+      value: 返回登录
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: 683dcfeaa874edb853a349ed568160fa, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0.29
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: 683dcfeaa874edb853a349ed568160fa, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0.02
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: 683dcfeaa874edb853a349ed568160fa, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0.71
+      objectReference: {fileID: 0}
+    - target: {fileID: 1001, guid: 683dcfeaa874edb853a349ed568160fa, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.13
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 683dcfeaa874edb853a349ed568160fa, type: 3}
+--- !u!224 &1261 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 1001, guid: 683dcfeaa874edb853a349ed568160fa, type: 3}
+  m_PrefabInstance: {fileID: 1260}
+  m_PrefabAsset: {fileID: 0}

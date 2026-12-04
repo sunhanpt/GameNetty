@@ -36,9 +36,9 @@ namespace CapybaraRebuild
                 return UiGroup.Result;
             return name switch
             {
-                "Camp" or "CampMenu" or "CampCurrencies" or "CampNavigation" or "CampShortcuts" or "CampTab" or
+                "Camp" or "CampMenu" or "PlayerHud" or "CampCurrencies" or "CampNavigation" or "CampShortcuts" or "CampTab" or
                 "CampTabActive" or "CampUnlockNotice" or "World" or "WorldView" or "SeaRaft" or "Art" or "Rect" or
-                "Panel" or "ListAction" or "ListLabel" or "ListRow" or "LoadError" or "SaveError" => UiGroup.Camp,
+                "Panel" or "ListAction" or "ListLabel" or "ListRow" or "LoadError" or "SaveError" or "SaveRecovery" => UiGroup.Camp,
                 "ChapterPicker" or "ChallengePicker" or "ChapterMilestones" or "ChapterSweep" or "ChapterStart" or
                 "ChapterRewards" or "PlayerProfile" or "ChestInventory" => UiGroup.CampDetails,
                 "CampDialogs" or "CampItems" or "CampPages" or "ChestRates" or "GearUtility" or
@@ -52,7 +52,6 @@ namespace CapybaraRebuild
         }
 
         private static readonly string[] RulesTags = { "rules" };
-        private static readonly string[] DemoTags = { "demo" };
 
         // Renderers retain textures and prefabs across scene transitions. Keep their handles for the player lifetime.
         private static readonly Dictionary<(string, Type), AssetHandle> Assets = new();
@@ -60,7 +59,6 @@ namespace CapybaraRebuild
         private static Task initialization;
         private static Task catalogPreparation;
         private static Task battlePreparation;
-        private static Task demoPreparation;
         private static bool downloadBeforeLoading;
         private static bool preloadBeforeLoading;
         private static HashSet<string> spriteAddresses;
@@ -106,7 +104,6 @@ namespace CapybaraRebuild
             initialization = null;
             catalogPreparation = null;
             battlePreparation = null;
-            demoPreparation = null;
             downloadBeforeLoading = false;
             preloadBeforeLoading = false;
             spriteAddresses = null;
@@ -189,9 +186,6 @@ namespace CapybaraRebuild
                     address.StartsWith("SpineActors/Fight/", StringComparison.Ordinal))
                 .Concat(new[] { "Art/Boss", "Art/Slime", "Art/Wolf", "Art/KnifePortal", "Reference/Mage", "Reference/MageProjectile" }), report);
         }
-
-        public static Task PrepareDemoAsync(Action<string> report = null) =>
-            Retryable(ref demoPreparation, () => PrepareAsync(DemoTags, report));
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal static Task PrepareGmAssetsAsync() =>
