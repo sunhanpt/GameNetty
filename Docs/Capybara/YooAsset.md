@@ -7,7 +7,7 @@
 | 内容 | 目录 | 收集标签与分包 |
 | --- | --- | --- |
 | 旅程场景 | HotUpdate/Scenes | scene，单独打包 |
-| UI 预制体、图标、字体 | HotUpdate/UI、HotUpdate/Reference | ui、art，按界面子目录打包 |
+| UI 预制体、图标、字体 | HotUpdate/UI、HotUpdate/Reference | ui、art，预制体按使用阶段打包，图标按目录、字体按文件打包 |
 | 地图与地形配置 | HotUpdate/Map、HotUpdate/Art、HotUpdate/Config/LandScenery.json | map、art，地图按图块或子目录打包 |
 | 玩家、怪物及事件 Spine | HotUpdate/SpineActors、HotUpdate/EnemyRigs | actor、enemy，每个角色或怪物模型的骨骼、图集与覆盖配置同包 |
 | 战斗特效及音频 | HotUpdate/Reference/CombatEffects、HotUpdate/Audio | effect、audio，按目录打包 |
@@ -15,6 +15,27 @@
 | 框架演示 | HotUpdate/Adventure | demo，按各演示地图及界面打包 |
 
 主场景 Assets/Scenes/main.unity、登录封面、Router 地址和资源服务器地址随 Player 发布。团结编辑器默认使用模拟模式读取工程资源，可以通过 YooAsset 菜单切换到本地 Bundle。
+
+## 微信小游戏分包与进营地
+
+团结的微信构建配置使用小游戏包内加载，将压缩的 Wasm 代码和 Brotli 启动数据分别交给 SDK 的 `wasmcode`、`data-package` 分包。分包声明由团结导出时生成。当前 HTTP IP 登录环境使用开发构建，Player 的 HTTP 下载选项保持为「仅开发构建允许」。切换登录入口到 HTTPS 后可用发布构建测试包体和加载耗时。
+
+| 时机 | 下载内容与表现 |
+| --- | --- |
+| 首次进入营地 | 检查版本并加载规则表。根据存档加载旅程场景、营地界面、通用字体和主角资源。营地按钮可用后，后台补齐当前章节的地图图块，再预取旅程界面的预制体。 |
+| 打开营地功能 | 章节选择、商店与装备、天赋各自加载对应界面资源。首次下载期间保留当前界面，失败后再次点击可重试。 |
+| 进入旅程 | 继续已进行的冒险，或从营地开启章节时，加载旅程界面、当前地图和当下状态所需资源。普通营地不等待冒险资源。 |
+| 旅程中 | 遇敌提示出现后可后台预取通用战斗资源。进入战斗加载当前敌人模型，技能选择加载当次候选图标，点开技能册时再加载已学习技能的图标。转盘与结算按状态加载。旅程事件备用图集单独打包。 |
+
+客户端在新状态资源就绪后才应用对应的服务器快照。加载失败时可以通过游戏内的「同步进度」重试。营地背景下载失败时仍保留已可操作的营地界面。首进营地的角色名称使用已有的通用字体，省去单独下载另一套字体。
+
+按同一份旧构建清单 `20261203124035460` 的 Bundle 大小估算，首次进入普通营地前等待的资源由约 39.61 MiB 降至约 22.28 MiB。此估算使用旧布局的依赖和文件大小，只统计 YooAsset Bundle。新分包的实际下载量以重新构建后的清单和真机记录为准。
+
+验收时使用清缓存后的首次进入营地统计下载字节和耗时，并区分按钮可操作与地图背景完整显示两个时间点。用另一个已进入战斗的存档验证恢复流程，再检查首次打开商店、天赋和结算技能册时的下载记录。
+
+在团结的微信小游戏目标下，先用 **GameNetty → YooAsset → Build and Upload to COS…** 发布新资源版本，再导出小游戏到新目录。微信开发者工具打开该目录后，可以分别检查 `game.json` 的分包声明、进入营地前的资源下载量和首次遇敌时加载的 Bundle。
+
+微信 SDK 导出完成后会运行 [WeixinExportFiles.cs](../../Unity/Assets/Editor/GameNettyAssets/WeixinExportFiles.cs)。如果导出目录缺少 `plugins/check-update.js`，它会从当前安装的 SDK 模板复制一份，避免微信开发者工具在复用项目目录时因找不到该文件而上传失败。只有 SDK 配置启用更新提示时，入口脚本才会引用它。
 
 ## 构建和发布
 

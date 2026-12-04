@@ -23,7 +23,7 @@ namespace CapybaraRebuild
             MountSprite(shop, "CampPages/DrawEquipmentShop/BG_LOGO").color=new Color(1,1,1,.09f);
             MountSprite(shop, "CampPages/DrawEquipmentShop/bg_frame_2", viewportScale: true);
             var currencies=InstantiateUi("Widgets/ShopCurrencies",shop);
-            BindCampCurrency(UiChild(currencies,"Stamina"),$"{game.Profile.stamina}/30",()=>{campProfile=true;Refresh();});
+            BindCampCurrency(UiChild(currencies,"Stamina"),$"{game.Profile.stamina}/30",OpenCampProfile);
             BindCampCurrency(UiChild(currencies,"Gems"),game.ItemCount(2).ToString(),()=>SwitchShop(ShopCategory.Recharge));
             BindCampCurrency(UiChild(currencies,"Gold"),game.Profile.gold.ToString(),()=>SwitchShop(ShopCategory.Equipment));
 

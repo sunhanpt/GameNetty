@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -29,7 +31,7 @@ namespace CapybaraRebuild
         private readonly RawImage[] secondGround;
         private readonly RawImage snowCloud, snowRidge, snowRoadside, snowForeground;
 
-        private void SetLandScenery()
+        private static LandScenery FindLandScenery(ChapterMap chapterMap, bool camp)
         {
             if (landCatalog == null)
             {
@@ -37,9 +39,96 @@ namespace CapybaraRebuild
                 landCatalog = data != null ? JsonUtility.FromJson<LandSceneryCatalog>(data.text) : new LandSceneryCatalog();
             }
 
-            landScenery = !campView && map?.hasArt == true && landCatalog.maps != null
-                ? Array.Find(landCatalog.maps, profile => profile.id == map.id)
+            return !camp && chapterMap?.hasArt == true && landCatalog.maps != null
+                ? Array.Find(landCatalog.maps, profile => profile.id == chapterMap.id)
                 : null;
+        }
+
+        internal static async Task PrepareAssetsAsync(Adventure game, Action<string> report = null)
+        {
+            var addresses = new List<string>();
+            ChapterMap chapterMap = game?.Map;
+            bool camp = game == null || game.Phase == Phase.Camp;
+            int landscapeId = ResolveLandscapeId(chapterMap);
+
+            if (chapterMap?.hasArt != false)
+            {
+                AddTiles(chapterMap?.sky);
+                AddTiles(chapterMap?.far);
+                AddTiles(chapterMap?.middle is { Length: > 0 } ? chapterMap.middle : TownMiddle);
+                AddTiles(chapterMap?.ground ?? (!camp && (chapterMap == null || landscapeId == WindyTownMap) ? TownGround : null));
+                AddTiles(FindLandScenery(chapterMap, camp)?.secondGround);
+                if (chapterMap != null)
+                {
+                    addresses.Add($"Map/cloud-{landscapeId}");
+                    addresses.Add($"Map/cloud-{landscapeId}-2");
+                }
+                if (landscapeId == DaytimeSeaMap)
+                    addresses.Add("Map/1003");
+            }
+
+            int artMapId = game?.ActiveChallenge?.artMapId ?? 0;
+            if (artMapId != 0)
+            {
+                string stem = GetArenaLayout(artMapId).Stem;
+                addresses.Add($"Map/{stem}_back");
+                addresses.Add($"Map/{stem}_front");
+                if (artMapId is 10011 or 10012)
+                    addresses.Add("Map/tower_map1_light");
+            }
+
+            if (game?.Phase == Phase.Battle)
+            {
+                for (int i = 0; i < game.Run.enemies.Count; i++)
+                    addresses.AddRange(ActorAnimationGraphic.EnemyAssetAddresses(game.EnemyModel(game.Run.enemies[i], i)));
+            }
+            else if (!camp && (game.HasJourneyChoice || game.HasWheel) && game.Run.eventKind != 12 &&
+                game.CurrentJourneyModel() is JourneyModel model)
+            {
+                addresses.AddRange(ActorAnimationGraphic.EnemyAssetAddresses(model.sourceModelId));
+                addresses.Add("Art/JourneyPropsAtlas");
+                addresses.Add("Reference/" + model.art);
+                addresses.Add("Art/" + model.art);
+            }
+
+            await GameAssets.PrepareAddressesAsync(addresses, report);
+
+            void AddTiles(int[] ids)
+            {
+                if (ids == null) return;
+                foreach (int id in ids)
+                    addresses.Add($"Map/{id}");
+            }
+        }
+
+        private bool campSceneryReady;
+        private ChapterMap readyCampMap;
+
+        internal bool NeedsCampScenery(Adventure adventure) =>
+            GameAssets.StreamsAssets && adventure?.Phase == Phase.Camp &&
+            (!campSceneryReady || readyCampMap != adventure.Map);
+
+        internal async Task PrepareCampSceneryAsync(Adventure adventure)
+        {
+            await PrepareAssetsAsync(adventure);
+            readyCampMap = adventure.Map;
+            campSceneryReady = true;
+        }
+
+        private void ShowCampSceneryPlaceholder()
+        {
+            map = null;
+            landScenery = null;
+            ConfigureOfflineScenery(null);
+            backdrop.color = AdventureScreen.Tint(0x87B97D);
+            sky.enabled = seaForeground.enabled = snowCloud.enabled = snowRidge.enabled = snowRoadside.enabled = snowForeground.enabled = false;
+            foreach (var layer in new[] { clouds, far, middle, ground, secondGround })
+                foreach (var tile in layer) tile.enabled = false;
+        }
+
+        private void SetLandScenery()
+        {
+            landScenery = FindLandScenery(map, campView);
             foreach (var tile in secondGround) tile.enabled = false;
 
             bool snow = landScenery?.snowDecorations == true;

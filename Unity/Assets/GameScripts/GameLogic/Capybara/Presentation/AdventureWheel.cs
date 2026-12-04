@@ -101,7 +101,7 @@ namespace CapybaraRebuild
             }
             disk.localRotation=Quaternion.Euler(0,0,end);
             pointer.localRotation=Quaternion.identity;
-            if(victory!=null) audioSource.PlayOneShot(victory);
+            PlayJourneyAudio("Victory");
             DrawWheelResult(shade,wheel.rewards[selected]);
             yield return new WaitForSecondsRealtime(1.05f);
             yield return ResolveForJournal(new AdventureCommand(JourneyAction.ResolveWheel));

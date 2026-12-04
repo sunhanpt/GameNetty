@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -16,17 +17,56 @@ namespace CapybaraRebuild
     {
         public const string PackageName = "GameNetty";
         private const string JourneySceneAddress = "Scenes/Adventure";
-        private static readonly string[] JourneyTags = { "journey", "scene" };
+        public enum UiGroup { Camp, CampDetails, CampGear, Talent, Journey, Skills, Wheel, Result, Developer }
+
+        // The collector uses the same grouping so loading one prefab does not pull in art for another screen.
+        public static UiGroup GetUiGroup(string address)
+        {
+            string name = address.Substring(address.LastIndexOf('/') + 1);
+            if (name.StartsWith("Talent", StringComparison.Ordinal) || name is "CampTalent" or "InputShield")
+                return UiGroup.Talent;
+            if (name.StartsWith("Shop", StringComparison.Ordinal) ||
+                name.StartsWith("Equipment", StringComparison.Ordinal) || name.StartsWith("ChestReward", StringComparison.Ordinal))
+                return UiGroup.CampGear;
+            if (name.StartsWith("Wheel", StringComparison.Ordinal) || name.StartsWith("Fortune", StringComparison.Ordinal))
+                return UiGroup.Wheel;
+            if (name.StartsWith("LearnedSkill", StringComparison.Ordinal) || name.StartsWith("Skill", StringComparison.Ordinal))
+                return UiGroup.Skills;
+            if (name.StartsWith("AdventureReward", StringComparison.Ordinal))
+                return UiGroup.Result;
+            return name switch
+            {
+                "Camp" or "CampMenu" or "CampCurrencies" or "CampNavigation" or "CampShortcuts" or "CampTab" or
+                "CampTabActive" or "CampUnlockNotice" or "World" or "WorldView" or "SeaRaft" or "Art" or "Rect" or
+                "Panel" or "ListAction" or "ListLabel" or "ListRow" or "LoadError" or "SaveError" => UiGroup.Camp,
+                "ChapterPicker" or "ChallengePicker" or "ChapterMilestones" or "ChapterSweep" or "ChapterStart" or
+                "ChapterRewards" or "PlayerProfile" or "ChestInventory" => UiGroup.CampDetails,
+                "CampDialogs" or "CampItems" or "CampPages" or "ChestRates" or "GearUtility" or
+                "MountCatalog" or "MountCatalogRow" or "PurchasePreview" => UiGroup.CampGear,
+                "AngelChoice" or "DemonChoice" or "ChestChoice" => UiGroup.Skills,
+                "AdventureResult" or "AdventureVictoryAnimation" or "ChallengeResult" or "ResultReturn" or
+                "DamageResultEntry" or "Victory" => UiGroup.Result,
+                "GmPicker" => UiGroup.Developer,
+                _ => UiGroup.Journey
+            };
+        }
+
+        private static readonly string[] RulesTags = { "rules" };
         private static readonly string[] DemoTags = { "demo" };
 
         // Renderers retain textures and prefabs across scene transitions. Keep their handles for the player lifetime.
         private static readonly Dictionary<(string, Type), AssetHandle> Assets = new();
         private static ResourcePackage package;
         private static Task initialization;
-        private static Task journeyPreparation;
+        private static Task catalogPreparation;
+        private static Task battlePreparation;
         private static Task demoPreparation;
         private static bool downloadBeforeLoading;
         private static bool preloadBeforeLoading;
+        private static HashSet<string> spriteAddresses;
+        private static readonly Dictionary<(string, Type), Task> Preloads = new();
+        private static readonly Dictionary<UiGroup, Task> UiPreparations = new();
+        internal static bool StreamsAssets => preloadBeforeLoading || downloadBeforeLoading;
 #if UNITY_EDITOR
         public const string EditorLocalPackageKey = "GameNetty.YooAsset.LocalPackageForPlay";
         private static string EditorLocalBundlesKey => $"GameNetty.YooAsset.UseLocalBundles:{Application.dataPath}";
@@ -60,12 +100,16 @@ namespace CapybaraRebuild
         private static void ResetState()
         {
             Assets.Clear();
+            Preloads.Clear();
+            UiPreparations.Clear();
             package = null;
             initialization = null;
-            journeyPreparation = null;
+            catalogPreparation = null;
+            battlePreparation = null;
             demoPreparation = null;
             downloadBeforeLoading = false;
             preloadBeforeLoading = false;
+            spriteAddresses = null;
 #if UNITY_EDITOR
             string playOnce = SessionState.GetString(EditorLocalPackageKey, string.Empty);
             SessionState.EraseString(EditorLocalPackageKey);
@@ -92,11 +136,77 @@ namespace CapybaraRebuild
         }
 #endif
 
-        public static Task PrepareJourneyAsync(Action<string> report = null) =>
-            Retryable(ref journeyPreparation, () => PrepareAsync(JourneyTags, "journey", report));
+        public static Task PrepareCatalogAsync(Action<string> report = null) =>
+            Retryable(ref catalogPreparation, () => PrepareAsync(RulesTags, report));
+
+        internal static Task PrepareUiAsync(UiGroup group, Action<string> report = null)
+        {
+            UiPreparations.TryGetValue(group, out Task task);
+            UiPreparations[group] = Retryable(ref task, () => PrepareUiGroupAsync(group, report));
+            return task;
+        }
+
+        private static async Task PrepareUiGroupAsync(UiGroup group, Action<string> report)
+        {
+            await Retryable(ref initialization, InitializeAsync);
+            if (!preloadBeforeLoading && !downloadBeforeLoading)
+                return;
+
+            var locations = package.GetAssetInfos("ui").Select(info => info.Address)
+                .Where(address => address.StartsWith("UI/", StringComparison.Ordinal) && GetUiGroup(address) == group);
+
+            IEnumerable<string> InDirectory(string tag, string directory) => package.GetAssetInfos(tag)
+                .Select(info => info.Address).Where(address => address.StartsWith(directory, StringComparison.Ordinal));
+
+            var additional = group switch
+            {
+                UiGroup.Camp => InDirectory("actor", "SpineActors/Hero/").Concat(InDirectory("ui", "Reference/CampMenu/"))
+                    .Concat(new[] { "Reference/Magic", "Reference/Town-sky-1", "Config/LandScenery",
+                        "Reference/Hero", "Art/Hero", "Art/Pet", "Art/SeaCurrent", "Art/SeaDusk", "Art/SeaNight" }),
+                UiGroup.CampGear => InDirectory("ui", "Reference/CampPages/"),
+                UiGroup.Talent => InDirectory("ui", "Reference/CampTalent/"),
+                UiGroup.Journey => InDirectory("audio", "Audio/").Concat(new[] { "Art/Camp", "Art/Chest", "Art/Spark", "Reference/Pill" }),
+                UiGroup.Skills => InDirectory("ui", "Reference/SkillUI/Chrome/"),
+                UiGroup.Wheel => InDirectory("ui", "Reference/FortuneWheel/"),
+                UiGroup.Result => InDirectory("ui", "Reference/AdventureVictory/")
+                    .Concat(InDirectory("actor", "SpineActors/JourneyVictory/")).Append("Reference/SkillUI/Chrome/LearnedBook"),
+                _ => Array.Empty<string>()
+            };
+            await PrepareAddressesAsync(locations.Concat(additional), report);
+        }
+
+        internal static Task PrepareBattleAsync(Action<string> report = null) =>
+            Retryable(ref battlePreparation, () => PrepareBattleAssetsAsync(report));
+
+        private static async Task PrepareBattleAssetsAsync(Action<string> report)
+        {
+            await Retryable(ref initialization, InitializeAsync);
+            if (!preloadBeforeLoading && !downloadBeforeLoading)
+                return;
+
+            await PrepareAddressesAsync(package.GetAssetInfos(new[] { "actor", "effect" })
+                .Select(info => info.Address).Where(address => address.StartsWith("Reference/CombatEffects/", StringComparison.Ordinal) ||
+                    address.StartsWith("SpineActors/Fight/", StringComparison.Ordinal))
+                .Concat(new[] { "Art/Boss", "Art/Slime", "Art/Wolf", "Art/KnifePortal", "Reference/Mage", "Reference/MageProjectile" }), report);
+        }
 
         public static Task PrepareDemoAsync(Action<string> report = null) =>
-            Retryable(ref demoPreparation, () => PrepareAsync(DemoTags, "demo", report));
+            Retryable(ref demoPreparation, () => PrepareAsync(DemoTags, report));
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal static Task PrepareGmAssetsAsync() =>
+            PrepareAsync(new[] { "map", "enemy", "ui", "art", "actor", "effect", "audio" }, null);
+#endif
+
+        public static async Task PrepareAddressesAsync(IEnumerable<string> addresses, Action<string> report = null)
+        {
+            await Retryable(ref initialization, InitializeAsync);
+            if (!preloadBeforeLoading && !downloadBeforeLoading)
+                return;
+
+            string[] locations = addresses.Distinct(StringComparer.Ordinal).Where(package.CheckLocationValid).ToArray();
+            await PrepareLocationsAsync(locations, report);
+        }
 
         public static T Load<T>(string address) where T : Object
         {
@@ -148,25 +258,35 @@ namespace CapybaraRebuild
             return task;
         }
 
-        private static async Task PrepareAsync(string[] tags, string preloadTag, Action<string> report)
+        private static async Task PrepareAsync(string[] tags, Action<string> report)
         {
-            report?.Invoke("正在检查资源版本…");
+            if (initialization?.Status != TaskStatus.RanToCompletion)
+                report?.Invoke("正在检查资源版本…");
             await Retryable(ref initialization, InitializeAsync);
+            if (!preloadBeforeLoading && !downloadBeforeLoading)
+                return;
 
-            if (downloadBeforeLoading)
-            {
-                var downloader = package.CreateResourceDownloader(tags, 6, 2);
-                if (downloader.TotalDownloadCount > 0)
-                {
-                    downloader.DownloadUpdateCallback = data =>
-                        report?.Invoke($"正在下载资源… {data.Progress:P0}");
-                    downloader.BeginDownload();
-                    await CheckAsync(downloader);
-                }
-            }
+            string[] locations = package.GetAssetInfos(tags).Select(info => info.Address).ToArray();
+            await PrepareLocationsAsync(locations, report);
+        }
+
+        private static async Task PrepareLocationsAsync(string[] locations, Action<string> report)
+        {
+            if (locations.Length == 0)
+                return;
 
             if (preloadBeforeLoading)
-                await PreloadAsync(preloadTag, report);
+            {
+                await PreloadAsync(locations, report);
+                return;
+            }
+
+            var downloader = package.CreateBundleDownloader(locations, recursiveDownload: true, 6, 2);
+            if (downloader.TotalDownloadCount == 0)
+                return;
+            downloader.DownloadUpdateCallback = data => report?.Invoke($"正在下载资源… {data.Progress:P0}");
+            downloader.BeginDownload();
+            await CheckAsync(downloader);
         }
 
         private static async Task InitializeAsync()
@@ -259,23 +379,21 @@ namespace CapybaraRebuild
 #endif
         }
 
-        private static async Task PreloadAsync(string tag, Action<string> report)
+        private static async Task PreloadAsync(string[] locations, Action<string> report)
         {
-            // WebGL bundle fetches are asynchronous. Prepare the selected entry point before synchronous UI code runs.
-            var sprites = new HashSet<string>(StringComparer.Ordinal);
-            foreach (AssetInfo info in package.GetAssetInfos("sprite"))
-                sprites.Add(info.Address);
+            spriteAddresses ??= new HashSet<string>(package.GetAssetInfos("sprite").Select(info => info.Address), StringComparer.Ordinal);
+            Type AssetType(string address) => spriteAddresses.Contains(address) ? typeof(Sprite) : typeof(Object);
 
-            AssetInfo[] assets = package.GetAssetInfos(tag);
+            string[] missing = locations.Where(address => !Assets.ContainsKey((address, AssetType(address)))).ToArray();
             const int batchSize = 8;
-            for (int start = 0; start < assets.Length; start += batchSize)
+            for (int start = 0; start < missing.Length; start += batchSize)
             {
-                report?.Invoke($"正在准备游戏资源… {start * 100 / assets.Length}%");
-                var work = new Task[Math.Min(batchSize, assets.Length - start)];
+                report?.Invoke($"正在准备游戏资源… {start * 100 / missing.Length}%");
+                var work = new Task[Math.Min(batchSize, missing.Length - start)];
                 for (int i = 0; i < work.Length; i++)
                 {
-                    string address = assets[start + i].Address;
-                    work[i] = PreloadAssetAsync(address, sprites.Contains(address) ? typeof(Sprite) : typeof(Object));
+                    string address = missing[start + i];
+                    work[i] = PreloadAssetAsync(address, AssetType(address));
                 }
                 await Task.WhenAll(work);
             }
@@ -286,12 +404,26 @@ namespace CapybaraRebuild
             var key = (address, type);
             if (Assets.ContainsKey(key))
                 return;
+            if (!Preloads.TryGetValue(key, out Task load))
+                Preloads.Add(key, load = LoadAndKeepAsync(address, type));
+            try
+            {
+                await load;
+            }
+            finally
+            {
+                if (Preloads.TryGetValue(key, out var current) && current == load)
+                    Preloads.Remove(key);
+            }
+        }
 
+        private static async Task LoadAndKeepAsync(string address, Type type)
+        {
             AssetHandle handle = type == typeof(Object) ? package.LoadAssetAsync(address) : package.LoadAssetAsync(address, type);
             await handle.Task;
             if (handle.Status == EOperationStatus.Succeed)
             {
-                Assets.Add(key, handle);
+                Assets.Add((address, type), handle);
                 return;
             }
 

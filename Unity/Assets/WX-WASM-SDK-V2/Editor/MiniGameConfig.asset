@@ -16,8 +16,8 @@ MonoBehaviour:
     projectName: 
     Appid: 
     CDN: 
-    assetLoadType: 0
-    compressDataPackage: 0
+    assetLoadType: 1
+    compressDataPackage: 1
     VideoUrl: 
     DST: 
     StreamCDN: 
@@ -46,11 +46,11 @@ MonoBehaviour:
     UseMiniGameChat: 0
     PreloadWXFont: 0
   CompileOptions:
-    DevelopBuild: 0
+    DevelopBuild: 1
     AutoProfile: 0
     ScriptOnly: 0
     Il2CppOptimizeSize: 1
-    profilingFuncs: 1
+    profilingFuncs: 0
     Webgl2: 0
     fbslim: 0
     DeleteStreamingAssets: 1
@@ -58,7 +58,7 @@ MonoBehaviour:
     CleanBuild: 0
     CustomNodePath: 
     autoAdaptScreen: 1
-    showMonitorSuggestModal: 1
+    showMonitorSuggestModal: 0
     enableProfileStats: 0
     enableRenderAnalysis: 0
     iOSAutoGCInterval: 10000

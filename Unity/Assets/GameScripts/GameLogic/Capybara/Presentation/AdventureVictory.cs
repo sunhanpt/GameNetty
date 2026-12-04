@@ -57,7 +57,7 @@ namespace CapybaraRebuild
             var book=MountSprite(result, "Victory/DrawAdventureResult/book");
             SetUiSprite(book,"Reference/SkillUI/Chrome/LearnedBook");
             MountText(result, "Victory/DrawAdventureResult/已学技能");
-            BindButton(book,()=>DrawLearnedSkills(result));
+            BindButton(book,()=>OpenLearnedSkills(result));
             if(game.DamageStatisticsUnlocked) AddDamageStatisticsEntry(result,true);
 
             if(lastResultSound!=run)

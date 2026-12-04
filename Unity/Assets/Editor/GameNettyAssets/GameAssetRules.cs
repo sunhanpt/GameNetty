@@ -1,4 +1,5 @@
 using System.IO;
+using CapybaraRebuild;
 using UnityEditor;
 using YooAsset.Editor;
 
@@ -24,6 +25,26 @@ namespace GameNetty.Editor
         }
     }
 
+    public sealed class GameUiPackRule : IPackRule
+    {
+        public PackRuleResult GetPackRuleResult(PackRuleData data)
+        {
+            var group = GameAssets.GetUiGroup(Path.ChangeExtension(data.AssetPath, null));
+            return new PackRuleResult($"{data.CollectPath}/{group}", DefaultPackRule.AssetBundleFileExtension);
+        }
+    }
+
+    public sealed class GameArtPackRule : IPackRule
+    {
+        public PackRuleResult GetPackRuleResult(PackRuleData data)
+        {
+            string bundle = Path.GetFileNameWithoutExtension(data.AssetPath) == "JourneyPropsAtlas"
+                ? Path.ChangeExtension(data.AssetPath, null)
+                : data.CollectPath;
+            return new PackRuleResult(bundle, DefaultPackRule.AssetBundleFileExtension);
+        }
+    }
+
     public sealed class GameReferenceFilter : IFilterRule
     {
         public string FindAssetType => "All";
@@ -37,6 +58,18 @@ namespace GameNetty.Editor
             bool isSprite = AssetImporter.GetAtPath(data.AssetPath) is TextureImporter texture &&
                 texture.textureType == TextureImporterType.Sprite;
             return isSprite == (data.UserData == "sprite");
+        }
+    }
+
+    public sealed class GameReferencePackRule : IPackRule
+    {
+        public PackRuleResult GetPackRuleResult(PackRuleData data)
+        {
+            string path = data.AssetPath;
+            string bundle = Path.GetExtension(path) == ".shader" || AssetImporter.GetAtPath(path) is TrueTypeFontImporter
+                ? Path.ChangeExtension(path, null)
+                : Path.GetDirectoryName(path).Replace('\\', '/');
+            return new PackRuleResult(bundle, DefaultPackRule.AssetBundleFileExtension);
         }
     }
 }

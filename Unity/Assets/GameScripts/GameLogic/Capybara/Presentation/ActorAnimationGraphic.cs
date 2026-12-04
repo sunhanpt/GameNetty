@@ -58,12 +58,40 @@ namespace CapybaraRebuild
 
         internal float SourceAspect => rig.width/rig.height;
 
+        private static string EnemyRigPath(int modelId) => $"EnemyRigs/{modelId}/";
+
+        internal static IEnumerable<string> ActorAssetAddresses(string model)
+        {
+            string path = $"SpineActors/{model}/";
+            yield return path + "RigAtlas";
+            yield return path + "Rig";
+            yield return path + "AtlasData";
+            yield return path + "Skeleton";
+        }
+
+        internal static IEnumerable<string> EnemyAssetAddresses(int modelId)
+        {
+            if (modelId == 220081)
+            {
+                foreach (string address in ActorAssetAddresses("Mage")) yield return address;
+                yield break;
+            }
+            if (modelId <= 0)
+                yield break;
+
+            string path = EnemyRigPath(modelId);
+            yield return path + "RigAtlas";
+            yield return path + "RigSettings";
+            yield return path + "AtlasData";
+            yield return path + "Skeleton";
+        }
+
         internal bool LoadEnemy(int modelId)
         {
             // Keep the original mage's sampled cast cue and fallback rig.
             if(modelId==220081) return Load("Mage");
             if(modelId<=0) return false;
-            string path="EnemyRigs/"+modelId+"/";
+            string path=EnemyRigPath(modelId);
             var atlas=GameAssets.Load<Texture2D>(path+"RigAtlas");
             if(atlas==null) return false;
             try

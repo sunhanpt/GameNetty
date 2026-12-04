@@ -76,7 +76,7 @@ MonoBehaviour:
         CollectorGUID: ade01ad2ed84c71e874f9eb0d43fe705
         CollectorType: 0
         AddressRuleName: GameAssetAddress
-        PackRuleName: PackDirectory
+        PackRuleName: GameUiPackRule
         FilterRuleName: CollectAll
         AssetTags:
         UserData:
@@ -217,7 +217,7 @@ MonoBehaviour:
         CollectorGUID: 17ed44bc99c528fdef05ef29b08a6fe2
         CollectorType: 0
         AddressRuleName: GameAssetAddress
-        PackRuleName: PackDirectory
+        PackRuleName: GameReferencePackRule
         FilterRuleName: GameReferenceFilter
         AssetTags: sprite
         UserData: sprite
@@ -225,7 +225,7 @@ MonoBehaviour:
         CollectorGUID: 17ed44bc99c528fdef05ef29b08a6fe2
         CollectorType: 0
         AddressRuleName: GameAssetAddress
-        PackRuleName: PackDirectory
+        PackRuleName: GameReferencePackRule
         FilterRuleName: GameReferenceFilter
         AssetTags:
         UserData:
@@ -238,7 +238,7 @@ MonoBehaviour:
         CollectorGUID: 7792f18ad49addf459c581159d0df1dd
         CollectorType: 0
         AddressRuleName: GameAssetAddress
-        PackRuleName: PackDirectory
+        PackRuleName: GameReferencePackRule
         FilterRuleName: GameReferenceFilter
         AssetTags: sprite
         UserData: sprite
@@ -246,7 +246,7 @@ MonoBehaviour:
         CollectorGUID: 7792f18ad49addf459c581159d0df1dd
         CollectorType: 0
         AddressRuleName: GameAssetAddress
-        PackRuleName: PackDirectory
+        PackRuleName: GameReferencePackRule
         FilterRuleName: GameReferenceFilter
         AssetTags:
         UserData:
@@ -254,7 +254,7 @@ MonoBehaviour:
         CollectorGUID: f29efb22d3465d943a58f943f75088b7
         CollectorType: 0
         AddressRuleName: GameAssetAddress
-        PackRuleName: PackDirectory
+        PackRuleName: GameArtPackRule
         FilterRuleName: CollectAll
         AssetTags:
         UserData:

@@ -1,6 +1,7 @@
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using static CapybaraRebuild.GameAssets;
 
 namespace CapybaraRebuild
 {
@@ -31,18 +32,21 @@ namespace CapybaraRebuild
             MountSprite(header, "CampMenu/DrawCampHeader/name_bg", viewportScale: true);
             var avatar=MountSprite(header, "CampMenu/DrawCampHeader/frame_Capybara");
             MountSprite(header, "CampMenu/DrawCampHeader/Frame_Normal");
-            BindButton(avatar,()=>{campProfile=true;Refresh();});
-            var name=MountText(header, "CampMenu/DrawCampHeader/冒险家");
-            if(accountFont!=null) name.font=accountFont;
+            BindButton(avatar,OpenCampProfile);
+            MountText(header, "CampMenu/DrawCampHeader/冒险家");
             string rank=game.CurrentTalent?.name ?? game.TalentStages.LastOrDefault()?.name ?? "学徒-1阶";
             MountText(header, "CampMenu/DrawCampHeader/CampLabel", value: rank);
             MountSprite(header, "CampMenu/DrawCampHeader/icon_combat");
             MountText(header, "CampMenu/DrawCampHeader/—");
             var currencies=InstantiateUi("Widgets/CampCurrencies",header);
-            BindCampCurrency(UiChild(currencies,"Stamina"),$"{game.Profile.stamina}/30",()=>{campProfile=true;Refresh();});
+            BindCampCurrency(UiChild(currencies,"Stamina"),$"{game.Profile.stamina}/30",OpenCampProfile);
             BindCampCurrency(UiChild(currencies,"Gems"),game.ItemCount(2).ToString(),OpenCampShop);
             BindCampCurrency(UiChild(currencies,"Gold"),game.Profile.gold.ToString(),OpenCampShop);
         }
+
+        private void OpenCampProfile() => OpenWithAssets(
+            () => PrepareAddressesAsync(new[] { "UI/Views/PlayerProfile" }),
+            () => { campProfile=true; Refresh(); });
 
         private void DrawCampProfile()
         {
@@ -84,7 +88,8 @@ namespace CapybaraRebuild
             bool cleared=game.Profile.cleared.Contains(chapter.id);
             var reward=MountPart(overlay, "CampMenu/DrawCampAdventure/reward");
             reward.name="Chapter rewards";
-            BindButton(reward.GetComponent<Image>(),()=>{campRewards=true;campMore=false;Refresh();});
+            BindButton(reward.GetComponent<Image>(),()=>OpenWithAssets(UiGroup.CampDetails,
+                ()=>{campRewards=true;campMore=false;Refresh();}));
             MountSprite(reward, "CampMenu/DrawCampAdventure/img_hangup_bg", viewportScale: true);
             MountSprite(reward, "CampMenu/DrawCampAdventure/uimain_chapter_box");
             MountText(overlay, "CampMenu/DrawCampAdventure/CampLabel 3", value: cleared?"已通关":"通关章节");
@@ -100,7 +105,13 @@ namespace CapybaraRebuild
         private void BindCampShortcut(RectTransform button,bool challenges)
         {
             button.GetComponent<Image>().pixelsPerUnitMultiplier=OutputWidth/portrait.sizeDelta.x;
-            button.GetComponent<Button>().onClick.AddListener(()=>
+            button.GetComponent<Button>().onClick.AddListener(()=>OpenWithAssets(
+                async () =>
+                {
+                    await PrepareUiAsync(UiGroup.CampDetails);
+                    if (!challenges)
+                        await PrepareAddressesAsync(new[] { "UI/Parts/CampPages", "UI/Parts/CampDialogs", "UI/Widgets/RoundedPanel" });
+                }, ()=>
             {
                 campMore=false;
                 campPicker=true;
@@ -108,7 +119,7 @@ namespace CapybaraRebuild
                 previewChapterId=game.CampChapter.id;
                 chapterPickerDetail=ChapterPickerDetail.None;
                 Refresh();
-            });
+            }));
         }
 
         private void DrawCampChapterRewards(Chapter chapter)
@@ -211,6 +222,7 @@ namespace CapybaraRebuild
 
         private void SelectCampPage(CampPage page,string lockMessage)
         {
+            if(busy) return;
             if(lockMessage!=null)
             {
                 if(campUnlockNotice!=null) Destroy(campUnlockNotice.gameObject);
@@ -220,6 +232,21 @@ namespace CapybaraRebuild
                 return;
             }
             if(campPage==page) return;
+            if (page == CampPage.Adventure) ShowCampPage(page);
+            else
+            {
+                var group = page switch
+                {
+                    CampPage.Talent => UiGroup.Talent,
+                    CampPage.Chests => UiGroup.CampDetails,
+                    _ => UiGroup.CampGear
+                };
+                OpenWithAssets(group, () => ShowCampPage(page));
+            }
+        }
+
+        private void ShowCampPage(CampPage page)
+        {
             campMore=false;
             campPageDialog=null;
             if(page==CampPage.Shop)

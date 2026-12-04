@@ -53,7 +53,7 @@ namespace CapybaraRebuild
                 refresh.GetComponent<Button>().onClick.AddListener(()=>Change(JourneyAction.RefreshSkills,preserveScroll:true));
             }
 
-            UiChild(shade,"Learned").GetComponent<Button>().onClick.AddListener(()=>DrawLearnedSkills(shade));
+            UiChild(shade,"Learned").GetComponent<Button>().onClick.AddListener(()=>OpenLearnedSkills(shade));
         }
 
         private void DrawChallengeChoice(RectTransform screen,int option)
@@ -102,7 +102,7 @@ namespace CapybaraRebuild
                 UiChild(screen,"Decline").GetComponent<Button>().onClick.AddListener(()=>Change(JourneyAction.ChallengeAlternative));
                 UiChild(screen,"Accept").GetComponent<Button>().onClick.AddListener(()=>Change(JourneyAction.SelectSkill,skill.id));
             }
-            UiChild(choices,"Learned").GetComponent<Button>().onClick.AddListener(()=>DrawLearnedSkills(screen));
+            UiChild(choices,"Learned").GetComponent<Button>().onClick.AddListener(()=>OpenLearnedSkills(screen));
         }
 
         private List<CanvasGroup> BindSkillCards(RectTransform slots,bool selectable,out int highest)

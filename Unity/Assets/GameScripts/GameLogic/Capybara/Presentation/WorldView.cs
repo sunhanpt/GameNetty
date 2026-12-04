@@ -26,12 +26,19 @@ namespace CapybaraRebuild
         private const int WindyTownMap=2008;
         private const int WhisperWoodlandMap=2009;
         private const int DaytimeSeaMap=1001;
-        private int LandscapeId => map?.id switch {72008=>WindyTownMap,72009=>WhisperWoodlandMap,72010=>DaytimeSeaMap,_=>map?.id??0};
+        private int LandscapeId => ResolveLandscapeId(map);
+        private static int ResolveLandscapeId(ChapterMap value) => value?.id switch
+        {
+            72008 => WindyTownMap,
+            72009 => WhisperWoodlandMap,
+            72010 => DaytimeSeaMap,
+            _ => value?.id ?? 0
+        };
         // Upper road edge measured in the original 1080-wide middle tiles.
         private const float TownRoadTop=694f, WoodlandRoadTop=994f;
         private static readonly int[] TownMiddle={20821,20822,20823};
         private static readonly int[] TownGround={12,14,13};
-        private bool campView, journeyMap, approachPending;
+        private bool campView, campSceneryPending, journeyMap, approachPending;
         private readonly RectTransform actorLayer, effects;
         private readonly RawImage[] encounterRibbons;
         private Texture2D encounterRibbonBrush, encounterDustBrush;
@@ -216,8 +223,21 @@ namespace CapybaraRebuild
             foreach(Transform child in arena) UnityEngine.Object.Destroy(child.gameObject);
             arena.gameObject.SetActive(id!=0);
             if(id==0) return;
-            // Local transforms and sprite pivots of the two scenery renderers in each art-map prefab.
-            var (stem,backX,backY,frontY,scaleX,backScaleY,frontScaleY)=id switch
+            var (stem,backX,backY,frontY,scaleX,backScaleY,frontScaleY)=GetArenaLayout(id);
+            bool firstTower=id==10011 || id==10012;
+            PlaceArenaLayer(stem+"_back",backX,backY,scaleX,backScaleY,0);
+            PlaceArenaLayer(stem+"_front",0,frontY,scaleX,frontScaleY,firstTower?.5f:1f);
+            if(firstTower)
+            {
+                foreach(var point in new[]{new Vector2(-4.3f,5.94f),new Vector2(-5.21f,5.27f),
+                    new Vector2(-2.99f,3.29f),new Vector2(4.274f,2.23f),new Vector2(5.204f,3.03f)})
+                    PlaceArenaLayer("tower_map1_light",point.x,point.y,.8f,.8f,.5f);
+            }
+        }
+
+        // Local transforms and sprite pivots of the two scenery renderers in each art-map prefab.
+        private static (string Stem, float BackX, float BackY, float FrontY, float ScaleX, float BackScaleY, float FrontScaleY)
+            GetArenaLayout(int id) => id switch
             {
                 10011 or 10012=>("tower_map1_normal",0f,1.9f,-8.93f,1.46035f,.44178f,1.22023f),
                 10013=>("tower_map2_normal",0f,5.12f,6.66f,1.51f,1.12f,1.488f),
@@ -229,16 +249,6 @@ namespace CapybaraRebuild
                 100005=>("worldboss_map",0f,-.8f,1.73f,1.2f,1.2f,1.2f),
                 _=>throw new InvalidOperationException("Unknown art map "+id)
             };
-            bool firstTower=id==10011 || id==10012;
-            PlaceArenaLayer(stem+"_back",backX,backY,scaleX,backScaleY,0);
-            PlaceArenaLayer(stem+"_front",0,frontY,scaleX,frontScaleY,firstTower?.5f:1f);
-            if(firstTower)
-            {
-                foreach(var point in new[]{new Vector2(-4.3f,5.94f),new Vector2(-5.21f,5.27f),
-                    new Vector2(-2.99f,3.29f),new Vector2(4.274f,2.23f),new Vector2(5.204f,3.03f)})
-                    PlaceArenaLayer("tower_map1_light",point.x,point.y,.8f,.8f,.5f);
-            }
-        }
 
         private void PlaceArenaLayer(string key,float x,float y,float scaleX,float scaleY,float pivotY)
         {
@@ -308,7 +318,9 @@ namespace CapybaraRebuild
             bool battle=!camp && game.Phase==Phase.Battle;
             if(campView!=camp) travel=0;
             campView=camp;
-            SetMap(game?.Map);
+            campSceneryPending=NeedsCampScenery(game);
+            if(campSceneryPending) ShowCampSceneryPlaceholder();
+            else SetMap(game?.Map);
             SetArena(game?.ActiveChallenge?.artMapId??0);
             journeyMap=arenaId==0 && game?.UsesJourneyMovement==true;
             approachPending=journeyMap && battle && game.Run.round==0 && !newWave;
@@ -1131,7 +1143,7 @@ namespace CapybaraRebuild
                 offlineDistant.uvRect=new Rect(Mathf.Repeat(travel*.27f,1),0,1,1);
                 offlineRoadside.uvRect=new Rect(Mathf.Repeat(travel,1),0,1,1);
             }
-            else if(arenaId==0) AnimateMapLayers(height,width);
+            else if(arenaId==0 && !campSceneryPending) AnimateMapLayers(height,width);
             if(UsesSeaRafts) AnimateSeaRafts(dt,travelling);
             else
             {

@@ -85,7 +85,7 @@ public class LoginPanel : MonoBehaviour
             }
 
             if (frameworkDemo) await GameAssets.PrepareDemoAsync(ReportAssets);
-            else await GameAssets.PrepareJourneyAsync(ReportAssets);
+            else await GameAssets.PrepareCatalogAsync(ReportAssets);
             if (this == null) return;
             assetsReady = true;
             feedback.text = useWechatAccount ? "正在使用微信账号登录…" : "正在连接服务器…";
@@ -117,7 +117,10 @@ public class LoginPanel : MonoBehaviour
                 }
                 if (this == null) return;
                 openingJourney = true;
-                await OpenJourney(catalog, snapshot, Send);
+                Adventure preparedGame = await AdventureScreen.PrepareSnapshotAsync(catalog, snapshot, ReportAssets);
+                if (this == null) return;
+                feedback.text = "正在进入旅程场景…";
+                await OpenJourney(catalog, preparedGame, snapshot.Revision, Send);
             }
             feedback.text = string.Empty;
         }
@@ -166,7 +169,7 @@ public class LoginPanel : MonoBehaviour
             response.StateJson, response.ResultJson);
     }
 
-    private async Task OpenJourney(AdventureCatalog catalog, AdventureReply snapshot,
+    private async Task OpenJourney(AdventureCatalog catalog, Adventure preparedGame, long snapshotRevision,
         Func<AdventureCommand, long, string, Task<AdventureReply>> send)
     {
         loginScene = gameObject.scene;
@@ -180,7 +183,7 @@ public class LoginPanel : MonoBehaviour
             var screen = journeyScene.Scene.GetRootGameObjects().Select(root => root.GetComponentInChildren<AdventureScreen>())
                 .FirstOrDefault(view => view != null);
             if (screen == null) throw new InvalidOperationException("Adventure scene has no AdventureScreen.");
-            screen.Bind(catalog, snapshot, send, () => CloseJourney().Coroutine());
+            screen.Bind(catalog, preparedGame, snapshotRevision, send, () => CloseJourney().Coroutine());
         }
         catch
         {

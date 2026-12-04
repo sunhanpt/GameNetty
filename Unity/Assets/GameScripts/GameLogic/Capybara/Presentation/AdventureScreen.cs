@@ -3,9 +3,11 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using static CapybaraRebuild.GameAssets;
 
 namespace CapybaraRebuild
 {
@@ -24,9 +26,12 @@ namespace CapybaraRebuild
         private float lastCanvasScale;
         private Rect lastSafeArea;
         private bool campPicker;
-        private Font font, accountFont;
+        private Font font;
         private WorldView world;
-        private AudioClip steps,impact,victory;
+        private Coroutine campWarmup;
+        private bool journeyWarmed;
+        private bool battleWarmupStarted;
+        private Text assetStatus;
         private bool busy, paused, playingBattle;
         private Text roundCaption, speedCaption, damageCaption, healthCaption, healthPercent;
         private Text experienceCaption, attackCaption, defenceCaption;
@@ -54,8 +59,7 @@ namespace CapybaraRebuild
         private void InitializeView()
         {
             if(world!=null) return;
-            accountFont=GameAssets.Load<Font>("Reference/AdventureFont");
-            font=GameAssets.Load<Font>("Reference/Magic")??accountFont;
+            font=GameAssets.Load<Font>("Reference/Magic");
             if(font==null)
             {
                 var family=new[]{"Microsoft YaHei","Microsoft JhengHei","PingFang SC","Noto Sans CJK SC","SimHei"}
@@ -71,9 +75,6 @@ namespace CapybaraRebuild
             Screen.orientation=ScreenOrientation.Portrait;
             LayoutPortrait();
             world=new WorldView(portrait,font);
-            steps=GameAssets.Load<AudioClip>("Audio/Steps");
-            impact=GameAssets.Load<AudioClip>("Audio/Impact");
-            victory=GameAssets.Load<AudioClip>("Audio/Victory");
         }
 
         private async void Start()
@@ -81,7 +82,7 @@ namespace CapybaraRebuild
             if (game != null) return;
             try
             {
-                await GameAssets.PrepareJourneyAsync();
+                await PrepareUiAsync(UiGroup.Camp);
                 if (this == null || game != null) return;
                 InitializeView();
                 if (world == null) return;
@@ -161,7 +162,99 @@ namespace CapybaraRebuild
             else DrawJourney();
             RefreshJourneyCoins();
             UpdateSaveError();
+            if (StreamsAssets && game.Phase == Phase.Camp && campWarmup == null &&
+                (world.NeedsCampScenery(game) || !journeyWarmed))
+                campWarmup = StartCoroutine(WarmCamp());
+            if (StreamsAssets && game.IsBattlePrompt && !battleWarmupStarted)
+            {
+                battleWarmupStarted = true;
+                StartCoroutine(WarmBattle());
+            }
         }
+
+        private IEnumerator WarmBattle()
+        {
+            yield return null;
+            if (game?.IsBattlePrompt != true) yield break;
+            var task = PrepareBattleAsync();
+            while (!task.IsCompleted) yield return null;
+            if (task.Exception != null) Debug.LogWarning(task.Exception.GetBaseException().Message);
+        }
+
+        private IEnumerator WarmCamp()
+        {
+            // Give the camp a frame to become visible and let the first user action take priority.
+            yield return null;
+            while (world.NeedsCampScenery(game))
+            {
+                var task = world.PrepareCampSceneryAsync(game);
+                while (!task.IsCompleted) yield return null;
+                if (task.IsFaulted || task.IsCanceled)
+                {
+                    if (task.Exception != null) Debug.LogWarning(task.Exception.GetBaseException().Message);
+                    campWarmup = null;
+                    yield break;
+                }
+                if (game?.Phase == Phase.Camp && !world.NeedsCampScenery(game))
+                    world.Refresh(game);
+            }
+
+            if (!journeyWarmed && game?.Phase == Phase.Camp && !busy)
+            {
+                var task = PrepareAddressesAsync(new[] { "UI/Views/Journey" });
+                while (!task.IsCompleted) yield return null;
+                journeyWarmed = task.Status == TaskStatus.RanToCompletion;
+                if (task.Exception != null) Debug.LogWarning(task.Exception.GetBaseException().Message);
+            }
+            campWarmup = null;
+        }
+
+        private void ShowAssetStatus(string message)
+        {
+            if (this == null) return;
+            if (message == null)
+            {
+                if (assetStatus != null) Destroy(assetStatus.gameObject);
+                assetStatus = null;
+                return;
+            }
+            if (assetStatus == null)
+                assetStatus = InstantiateUi("Widgets/SaveError", portrait).GetComponent<Text>();
+            assetStatus.transform.SetAsLastSibling();
+            assetStatus.text = message;
+        }
+
+        private async void OpenWithAssets(Func<Task> prepare, Action open)
+        {
+            if (busy) return;
+            var source = overlay;
+            busy = true;
+            try
+            {
+                var task = prepare();
+                if (!task.IsCompleted) ShowAssetStatus("正在加载界面资源…");
+                await task;
+            }
+            catch (Exception exception)
+            {
+                if (this != null)
+                {
+                    Debug.LogWarning(exception.Message);
+                    ShowAssetStatus("界面资源加载失败，请再次点击重试。");
+                }
+                return;
+            }
+            finally
+            {
+                if (this != null) busy = false;
+            }
+            if (this == null) return;
+            ShowAssetStatus(null);
+            if (source == overlay) open();
+        }
+
+        private void OpenWithAssets(UiGroup group, Action open) =>
+            OpenWithAssets(() => PrepareUiAsync(group), open);
 
         private void UpdateSaveError()
         {
@@ -451,7 +544,7 @@ namespace CapybaraRebuild
             busy=true;
             FollowLatestJournal();
             world.BeginWalk(game.Run.seed,game.Run.stage+1);
-            if(game.UsesJourneyMovement && !world.IsSeaJourney && steps!=null) audioSource.PlayOneShot(steps);
+            if(game.UsesJourneyMovement && !world.IsSeaJourney) PlayJourneyAudio("Steps");
             Refresh();
             while(world.JourneyProgress<1)
             {
@@ -551,14 +644,14 @@ namespace CapybaraRebuild
                     healthChangeElapsed=0;
                 }
                 bool strike=(windup+flight)>0 && (action.Amount>0 || action.Absorbed>0);
-                if(strike && impact!=null) audioSource.PlayOneShot(impact);
+                if(strike) PlayJourneyAudio("Impact");
                 yield return WaitForBattle(world.ActionRecovery(action,windup+flight));
                 world.EndAction();
             }
             world.UpdateRage(game.Run.recharge);
             float finishDelay=report.outcome==BattleRoundOutcome.Continue?.12f:Mathf.Max(.35f,world.BattleExitRecovery);
             yield return WaitForBattle(finishDelay);
-            if(report.outcome==BattleRoundOutcome.Victory && victory!=null) audioSource.PlayOneShot(victory);
+            if(report.outcome==BattleRoundOutcome.Victory) PlayJourneyAudio("Victory");
             busy=playingBattle=false;
             displayedBattleStatistics=null;
             if(report.outcome!=BattleRoundOutcome.Continue) world.Refresh(game,report.outcome==BattleRoundOutcome.NextWave);
@@ -568,6 +661,12 @@ namespace CapybaraRebuild
                 UpdateSaveError();
             }
             else Refresh();
+        }
+
+        private void PlayJourneyAudio(string name)
+        {
+            var clip = GameAssets.Load<AudioClip>("Audio/" + name);
+            if (clip != null) audioSource.PlayOneShot(clip);
         }
 
         private RectTransform Modal(string name) => UiChild(LoadView(name,overlay),"Content");
@@ -819,7 +918,7 @@ namespace CapybaraRebuild
             }
             if(!gmRequested || busy || game==null) return;
             gmRequested=false;
-            DrawGmMenu();
+            OpenWithAssets(UiGroup.Developer, DrawGmMenu);
         }
 
         private void DrawGmMenu()
@@ -905,10 +1004,27 @@ namespace CapybaraRebuild
             gmMenu=null;
         }
 
-        private void StartGmRun(int id,int seed)
+        private async void StartGmRun(int id,int seed)
         {
+            if(busy) return;
             var test=(normalAdventure??game).CreateGmRun(gmMode,id,seed);
             if(test==null) return;
+            busy=true;
+            try
+            {
+                // A GM run executes commands locally, so keep all debug map and rig choices available.
+                await GameAssets.PrepareGmAssetsAsync();
+            }
+            catch(Exception exception)
+            {
+                if(this!=null) Debug.LogException(exception,this);
+                return;
+            }
+            finally
+            {
+                if(this!=null) busy=false;
+            }
+            if(this==null) return;
             if(normalAdventure==null)
             {
                 normalAdventure=game;
@@ -923,6 +1039,7 @@ namespace CapybaraRebuild
 
         private void ExitGmRun()
         {
+            if(busy) return;
             var normal=normalAdventure;
             normalAdventure=null;
             CloseGmMenu();

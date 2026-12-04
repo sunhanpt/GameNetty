@@ -1,9 +1,11 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using static CapybaraRebuild.GameAssets;
 
 namespace CapybaraRebuild
 {
@@ -38,7 +40,81 @@ namespace CapybaraRebuild
         private string pendingCommandId;
         private long pendingRevision;
 
-        public void Bind(AdventureCatalog activeCatalog, AdventureReply snapshot,
+        public static async Task<Adventure> PrepareSnapshotAsync(AdventureCatalog catalog, AdventureReply snapshot,
+            Action<string> report = null)
+        {
+            var preparedGame = ReadSnapshot(catalog, snapshot);
+            await PrepareUiAsync(UiGroup.Camp, report);
+            await PrepareViewAsync(preparedGame, report);
+            return preparedGame;
+        }
+
+        private static async Task PrepareViewAsync(Adventure adventure, Action<string> report = null)
+        {
+            if (adventure.Phase == Phase.Camp) return;
+
+            await PrepareUiAsync(UiGroup.Journey, report);
+            switch (adventure.Phase)
+            {
+                case Phase.Skill:
+                    await PrepareSkillViewAsync(adventure, learned: false, report);
+                    break;
+                case Phase.Battle:
+                    await PrepareBattleAsync(report);
+                    break;
+                case Phase.Result:
+                    await PrepareUiAsync(UiGroup.Result, report);
+                    break;
+            }
+            if (adventure.HasWheel)
+                await PrepareUiAsync(UiGroup.Wheel, report);
+
+            await WorldView.PrepareAssetsAsync(adventure, report);
+        }
+
+        private static async Task PrepareSkillViewAsync(Adventure adventure, bool learned, Action<string> report = null)
+        {
+            await PrepareUiAsync(UiGroup.Skills, report);
+            var addresses = new List<string>();
+            if (learned)
+            {
+                foreach (int id in adventure.Run.skills)
+                    AddSkillArt(id);
+            }
+            else
+            {
+                string model = adventure.Run.challengeOptionType switch
+                {
+                    1 => "EventAngel", 2 => "EventDemon", 3 => "EventBox", _ => null
+                };
+                if (model != null)
+                {
+                    addresses.AddRange(ActorAnimationGraphic.ActorAssetAddresses(model));
+                    addresses.Add("Reference/AdventureVictory/SpinePremultiplied");
+                }
+                if (adventure.Run.challengeOptionType != 3 || adventure.Run.challengeBoxOpened)
+                    foreach (int id in adventure.Run.choices)
+                        AddSkillArt(id);
+            }
+            await PrepareAddressesAsync(addresses, report);
+
+            void AddSkillArt(int id)
+            {
+                var skill = adventure.FindSkill(id);
+                if (skill == null) return;
+                addresses.Add($"{SkillUiPath}{skill.iconAtlasId}/{skill.icon}");
+                if (skill.badgeAtlasId > 0 && !string.IsNullOrEmpty(skill.badge))
+                    addresses.Add($"{SkillUiPath}{skill.badgeAtlasId}/{skill.badge}");
+            }
+        }
+
+        private void OpenLearnedSkills(RectTransform parent) =>
+            OpenWithAssets(() => PrepareSkillViewAsync(game, learned: true), () =>
+            {
+                if (parent != null && parent.gameObject.activeInHierarchy) DrawLearnedSkills(parent);
+            });
+
+        public void Bind(AdventureCatalog activeCatalog, Adventure preparedGame, long snapshotRevision,
             Func<AdventureCommand, long, string, Task<AdventureReply>> send, Action leave)
         {
             InitializeView();
@@ -46,21 +122,21 @@ namespace CapybaraRebuild
             catalog = activeCatalog;
             sendCommand = send;
             leaveAdventure = leave;
-            ApplySnapshot(snapshot);
+            game = preparedGame;
+            revision = snapshotRevision;
             error = null;
             world.Refresh(game);
             Refresh();
         }
 
-        private void ApplySnapshot(AdventureReply reply)
+        private static Adventure ReadSnapshot(AdventureCatalog catalog, AdventureReply reply)
         {
             var save = AdventureCatalog.Read<Save>(reply.StateJson);
             if (save?.version != 1 || save.profile == null)
                 throw new InvalidOperationException("Invalid adventure snapshot.");
             var serverDay = new DateTime(reply.GameDayTicks);
             var dayOffset = serverDay - DateTime.UtcNow.AddHours(8).Date;
-            game = new Adventure(catalog.Data, save, null, () => DateTime.UtcNow.AddHours(8).Date + dayOffset);
-            revision = reply.Revision;
+            return new Adventure(catalog.Data, save, null, () => DateTime.UtcNow.AddHours(8).Date + dayOffset);
         }
 
         private IEnumerator RunCommand(AdventureCommand command, Action<AdventureResult> completed)
@@ -92,14 +168,13 @@ namespace CapybaraRebuild
             }
 
             var reply = task.Result;
+            Adventure next = null;
             AdventureResult result = null;
             try
             {
                 if (!string.IsNullOrEmpty(reply.StateJson))
                 {
-                    ApplySnapshot(reply);
-                    pendingCommandId = null;
-                    syncRequired = false;
+                    next = ReadSnapshot(catalog, reply);
                 }
                 else syncRequired = true;
                 error = reply.Error == 0 ? null : reply.Message;
@@ -112,6 +187,29 @@ namespace CapybaraRebuild
                 error = "无法读取服务器进度，请重新登录。";
                 syncRequired = true;
                 Debug.LogException(exception);
+                completed(null);
+                yield break;
+            }
+
+            if (next != null)
+            {
+                var prepare = PrepareViewAsync(next, ShowAssetStatus);
+                if (!prepare.IsCompleted && assetStatus == null) ShowAssetStatus("正在加载下一段游戏资源…");
+                while (!prepare.IsCompleted) yield return null;
+                ShowAssetStatus(null);
+                if (prepare.IsFaulted || prepare.IsCanceled)
+                {
+                    error = "旅程资源加载失败，请重试同步。";
+                    syncRequired = true;
+                    if (prepare.Exception != null) Debug.LogWarning(prepare.Exception.GetBaseException().Message);
+                    completed(null);
+                    yield break;
+                }
+
+                game = next;
+                revision = reply.Revision;
+                pendingCommandId = null;
+                syncRequired = false;
             }
             completed(result);
         }
