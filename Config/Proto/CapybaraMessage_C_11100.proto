@@ -23,3 +23,53 @@ message G2C_CapybaraAdventure // ISessionResponse
     string StateJson = 6;
     string ResultJson = 7;
 }
+
+// ResponseType G2C_CampOverview
+message C2G_CampOverview // ISessionRequest
+{
+    int32 RpcId = 1;
+    string CatalogVersion = 2;
+}
+
+message G2C_CampOverview // ISessionResponse
+{
+    int32 RpcId = 1;
+    int32 Error = 2;
+    string Message = 3;
+    int64 Revision = 4;
+    CampOverviewData View = 5;
+}
+
+message CampOverviewData
+{
+    int32 ChapterId = 1;
+    int32 BestStage = 2;
+    bool Cleared = 3;
+    int32 PetId = 4;
+    int32 Stamina = 5;
+    int32 Gems = 6;
+    int32 Gold = 7;
+    string Rank = 8;
+    int64 Power = 9;
+    int32 LockedTabs = 10;
+    int32 BadgeTabs = 11;
+    int32 ResumePhase = 12;
+}
+
+// ResponseType G2C_CampProfile
+message C2G_CampProfile // ISessionRequest
+{
+    int32 RpcId = 1;
+    string CatalogVersion = 2;
+}
+
+message G2C_CampProfile // ISessionResponse
+{
+    int32 RpcId = 1;
+    int32 Error = 2;
+    string Message = 3;
+    int64 Revision = 4;
+    int64 GameDayTicks = 5;
+    int32 ResumePhase = 6;
+    string ProfileJson = 7;
+}

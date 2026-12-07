@@ -24,6 +24,11 @@ internal static class GateSmoke
         G2C_CapybaraAdventure spin;
         using (var gate = await Login())
         {
+            var rejected = await Overview(gate, "old");
+            Require(rejected.Error == 210103 && rejected.View == null, "Reject outdated overview client");
+            var first = await Overview(gate, catalog.Version);
+            Require(first.Error == 0 && first.Revision == 0 && first.View?.ResumePhase == (int)Phase.Camp,
+                "New player enters camp from overview alone");
             var wrongCatalog = Request(JourneyAction.Snapshot, 0);
             wrongCatalog.CatalogVersion = "old";
             var wrongVersion = await Call(gate, wrongCatalog);
@@ -50,8 +55,24 @@ internal static class GateSmoke
 
         using (var resumed = await Login())
         {
+            var overview = await Overview(resumed, catalog.Version);
+            var profile = await Exchange<C2G_CampProfile, G2C_CampProfile>(resumed,
+                new C2G_CampProfile { RpcId = ++rpcId, CatalogVersion = catalog.Version },
+                CapybaraMessage.C2G_CampProfile, CapybaraMessage.G2C_CampProfile, cancellation);
+            var saved = Read(spin);
+            Require(overview.Error == 0 && overview.Revision == spin.Revision &&
+                overview.View.ResumePhase == (int)saved.run.phase && overview.View.Gold == saved.profile.gold,
+                "Reconnect shows camp and resume state");
+            using (var json = JsonDocument.Parse(profile.ProfileJson))
+                Require(!json.RootElement.TryGetProperty("run", out _) && profile.Error == 0 && profile.Revision == spin.Revision &&
+                    json.RootElement.GetProperty("stamina").GetInt32() == overview.View.Stamina,
+                    "Lazy profile excludes run and preserves revision");
             var head = await Call(resumed, Request(JourneyAction.Snapshot, 0));
             Require(head.Error == 0 && head.Revision == spin.Revision && head.StateJson == spin.StateJson, "Restore turntable after reconnect");
+            int overviewBytes = MemoryPackSerializer.Serialize(overview).Length;
+            int snapshotBytes = MemoryPackSerializer.Serialize(head).Length;
+            Require(overviewBytes < snapshotBytes, "Overview is smaller than the pending run");
+            Console.WriteLine($"PASS Reconnect MemoryPack payload: camp overview {overviewBytes} bytes, snapshot {snapshotBytes} bytes.");
             head = await Race(resumed, JourneyAction.ResolveWheel, head.Revision);
             Require(Read(head).run.pendingWheelRewardId == 0, "Concurrent turntable claims settle once");
             head = await AdvanceUntil(resumed, head, view => view.Phase == Phase.Battle);
@@ -98,6 +119,11 @@ internal static class GateSmoke
                 throw;
             }
         }
+
+        Task<G2C_CampOverview> Overview(ClientWebSocket gate, string version) =>
+            Exchange<C2G_CampOverview, G2C_CampOverview>(gate,
+                new C2G_CampOverview { RpcId = ++rpcId, CatalogVersion = version },
+                CapybaraMessage.C2G_CampOverview, CapybaraMessage.G2C_CampOverview, cancellation);
 
         C2G_CapybaraAdventure Request(JourneyAction action, long revision, int id = 0) => new()
         {

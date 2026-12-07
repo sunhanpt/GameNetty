@@ -5,8 +5,39 @@ using System.Linq;
 
 namespace CapybaraRebuild
 {
+    // The tab position is also the bit index in the camp overview protocol.
+    public enum CampPage { Shop = 0, Equipment = 1, Adventure = 2, Talent = 3, Chests = 4 }
+
     public sealed partial class Adventure
     {
+        public int CampChapterId => CampChapter.id;
+        public int CampBestStage => ChapterBestStage(CampChapter);
+        public string HudRank => CurrentTalent?.name ?? TalentStages.LastOrDefault()?.name ?? "学徒-1阶";
+        public long HudPower
+        {
+            get
+            {
+                var stats = Player();
+                return stats.Stat("HPMax") / 10L + 5L * (stats.Stat("Attack") + (long)stats.Stat("Defence"));
+            }
+        }
+
+        public bool CampTabLocked(CampPage page) => page switch
+        {
+            CampPage.Shop => !CampShopUnlocked,
+            CampPage.Talent => !CampTalentUnlocked,
+            CampPage.Chests => !CampChestsUnlocked,
+            _ => false
+        };
+
+        public bool CampTabBadge(CampPage page) => page switch
+        {
+            CampPage.Shop => CampStock?.chests.Any(chest => ChestOffer(chest).currency == 0) == true,
+            CampPage.Equipment => CanForge || BackpackEquipment.Any(),
+            CampPage.Talent => CanTrainTalent,
+            CampPage.Chests => HasCampChests,
+            _ => false
+        };
         private int GearSlot(int id)
         {
             int slot = 1;

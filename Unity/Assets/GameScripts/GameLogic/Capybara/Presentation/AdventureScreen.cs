@@ -249,13 +249,19 @@ namespace CapybaraRebuild
             assetStatus.text = message;
         }
 
-        private async void OpenWithAssets(Func<Task> prepare, Action open)
+        private async void OpenWithAssets(Func<Task> prepare, Action open, bool needCampProfile = true)
         {
             if (busy) return;
             var source = overlay;
             busy = true;
             try
             {
+                if (needCampProfile && campOverview != null)
+                {
+                    ShowAssetStatus("正在读取营地详情…");
+                    await EnsureCampProfileAsync();
+                    if (this == null || source != overlay) return;
+                }
                 var task = prepare();
                 if (!task.IsCompleted) ShowAssetStatus("正在加载界面资源…");
                 await task;
@@ -265,7 +271,7 @@ namespace CapybaraRebuild
                 if (this != null)
                 {
                     Debug.LogWarning(exception.Message);
-                    ShowAssetStatus("界面资源加载失败，请再次点击重试。");
+                    ShowAssetStatus("界面数据或资源加载失败，请再次点击重试。");
                 }
                 return;
             }
@@ -299,7 +305,7 @@ namespace CapybaraRebuild
         private void Change(AdventureCommand command,bool preserveScroll=false,Action<AdventureResult> onSuccess=null)
         {
             if(busy || syncRequired) return;
-            if(PendingJourney!=null)
+            if(HasPendingJourney)
             {
                 ShowAssetStatus("请先继续并结算当前冒险。");
                 return;

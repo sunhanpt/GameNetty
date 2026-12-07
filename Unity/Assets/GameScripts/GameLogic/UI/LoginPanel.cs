@@ -95,19 +95,14 @@ public class LoginPanel : MonoBehaviour
             if (this == null) return;
             feedback.text = "正在读取冒险进度…";
             var catalog = AdventureCatalog.Load();
-            var snapshot = await AdventureClient.ReadSnapshotAsync(loginSession, catalog.Version);
+            var overview = await AdventureClient.ReadCampOverviewAsync(loginSession, catalog.Version);
             if (this == null) return;
-            if (snapshot.Error != 0)
-            {
-                ShowError(snapshot.Message);
-                return;
-            }
             openingJourney = true;
-            var entry = await AdventureScreen.PrepareCampEntryAsync(catalog, snapshot, ReportAssets);
+            var camp = await AdventureScreen.PrepareCampEntryAsync(catalog, overview.View, ReportAssets);
             if (this == null) return;
             feedback.text = "正在进入营地…";
             string playerName = useWechatAccount ? $"Capybara{playerId % 1_000_000_000:D9}" : loginAccount;
-            await OpenJourney(catalog, entry, snapshot.Revision, loginSession, playerName);
+            await OpenJourney(catalog, camp, overview, loginSession, playerName);
             journeyOpened = true;
             if (this != null) feedback.text = string.Empty;
         }
@@ -115,7 +110,8 @@ public class LoginPanel : MonoBehaviour
         {
             if (this != null)
             {
-                if (error is RpcException { Error: ErrorCore.ERR_Cancel } canceled) ShowError(canceled.Message);
+                if (error is RpcException rpcError && (rpcError.Error == ErrorCore.ERR_Cancel || (ClientSenderComponent)loginSession != null))
+                    ShowError(rpcError.Message);
                 else if (openingJourney) ShowError("无法打开旅程场景。请检查资源包后重试。");
                 else if (!assetsReady) ShowError("资源准备失败。请检查资源包或网络后重试。");
                 else if (error is RpcException rpc && rpc.Error == ErrorCode.ERR_WechatLogin) ShowError(rpc.Message);
@@ -136,7 +132,7 @@ public class LoginPanel : MonoBehaviour
         }
     }
 
-    private async Task OpenJourney(AdventureCatalog catalog, (Adventure Camp, Adventure PendingJourney) entry, long snapshotRevision,
+    private async Task OpenJourney(AdventureCatalog catalog, Adventure camp, (CampOverviewData View, long Revision) overview,
         EntityRef<ClientSenderComponent> loginSession, string playerName)
     {
         loginScene = gameObject.scene;
@@ -153,7 +149,8 @@ public class LoginPanel : MonoBehaviour
             var screen = journeyScene.Scene.GetRootGameObjects().Select(root => root.GetComponentInChildren<AdventureScreen>())
                 .FirstOrDefault(view => view != null);
             if (screen == null) throw new InvalidOperationException("Adventure scene has no AdventureScreen.");
-            screen.Bind(catalog, entry, snapshotRevision,
+            screen.Bind(catalog, camp, overview.View, overview.Revision,
+                () => AdventureClient.ReadCampProfileAsync(loginSession, catalog.Version),
                 (command, revision, commandId) => AdventureClient.SendForViewAsync(loginSession, catalog.Version, command, revision, commandId),
                 () => CloseJourney(loginSession).Coroutine(), playerName);
         }

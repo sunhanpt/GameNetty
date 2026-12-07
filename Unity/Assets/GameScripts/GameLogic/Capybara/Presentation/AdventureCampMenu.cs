@@ -7,7 +7,6 @@ namespace CapybaraRebuild
 {
     public sealed partial class AdventureScreen
     {
-        private enum CampPage { Shop, Equipment, Adventure, Talent, Chests }
 
         private const string CampArtPath="Reference/CampMenu/";
         private static readonly (string label,string icon)[] CampTabs=
@@ -39,15 +38,11 @@ namespace CapybaraRebuild
                 avatar.raycastTarget=false;
             }
             UiChild(header,"Name").GetComponent<Text>().text=displayName;
-            string rank=game.CurrentTalent?.name ?? game.TalentStages.LastOrDefault()?.name ?? "学徒-1阶";
-            UiChild(header,"Rank").GetComponent<Text>().text=rank;
-            var stats=game.Player();
-            // Display rating based on current combat attributes.
-            long power=stats.Stat("HPMax")/10L+5L*(stats.Stat("Attack")+(long)stats.Stat("Defence"));
-            UiChild(header,"Power").GetComponent<Text>().text=power.ToString();
+            UiChild(header,"Rank").GetComponent<Text>().text=campOverview?.Rank ?? game.HudRank;
+            UiChild(header,"Power").GetComponent<Text>().text=(campOverview?.Power ?? game.HudPower).ToString();
             var currencies=UiChild(header,"CampCurrencies");
             BindCampCurrency(UiChild(currencies,"Stamina"),$"{game.Profile.stamina}/30",camp?OpenCampProfile:null);
-            BindCampCurrency(UiChild(currencies,"Gems"),game.ItemCount(2).ToString(),camp?OpenCampShop:null);
+            BindCampCurrency(UiChild(currencies,"Gems"),(campOverview?.Gems ?? game.ItemCount(2)).ToString(),camp?OpenCampShop:null);
             BindCampCurrency(UiChild(currencies,"Gold"),game.Profile.gold.ToString(),camp?OpenCampShop:null);
         }
 
@@ -92,7 +87,7 @@ namespace CapybaraRebuild
         private void DrawCampAdventure(Chapter chapter)
         {
             MountText(overlay, "CampMenu/DrawCampAdventure/CampLabel", value: $"{chapter.id}.{chapter.name}");
-            MountText(overlay, "CampMenu/DrawCampAdventure/CampLabel 2", value: $"最高生存天数:<color=#ffec43>{game.ChapterBestStage(chapter)}</color>天");
+            MountText(overlay, "CampMenu/DrawCampAdventure/CampLabel 2", value: $"最高生存天数:<color=#ffec43>{campOverview?.BestStage ?? game.ChapterBestStage(chapter)}</color>天");
 
             var menu=MountSprite(overlay, "CampMenu/DrawCampAdventure/menu", sprite: "Reference/CampMenu/" + (campMore?"uimain_icon_more":"uimain_icon_more2"));
             menu.name="Main shortcuts";
@@ -104,7 +99,7 @@ namespace CapybaraRebuild
                 BindCampShortcut(UiChild(shortcuts,"Open challenge picker"),true);
             }
 
-            bool cleared=game.Profile.cleared.Contains(chapter.id);
+            bool cleared=campOverview?.Cleared ?? game.Profile.cleared.Contains(chapter.id);
             var reward=MountPart(overlay, "CampMenu/DrawCampAdventure/reward");
             reward.name="Chapter rewards";
             BindButton(reward.GetComponent<Image>(),()=>OpenWithAssets(UiGroup.CampDetails,
@@ -115,10 +110,10 @@ namespace CapybaraRebuild
 
             var start=MountSprite(overlay, "CampMenu/DrawCampAdventure/uimain_btn_fight", viewportScale: true);
             start.name="Start adventure";
-            if(PendingJourney is Adventure pending)
+            if(HasPendingJourney)
             {
                 BindButton(start,ResumeJourney);
-                MountText(start.rectTransform, "CampMenu/DrawCampAdventure/开始", value: pending.Phase==Phase.Result?"查看结算":"继续冒险");
+                MountText(start.rectTransform, "CampMenu/DrawCampAdventure/开始", value: resumePhase==Phase.Result?"查看结算":"继续冒险");
                 return;
             }
             BindButton(start,()=>Change(JourneyAction.Start,chapter.id),game.CanStartChapter(chapter));
@@ -222,14 +217,16 @@ namespace CapybaraRebuild
 
         private string CampLockMessage(CampPage page)
         {
+            bool locked = campOverview == null ? game.CampTabLocked(page) : (campOverview.LockedTabs & (1 << (int)page)) != 0;
+            if (!locked) return null;
             switch(page)
             {
                 case CampPage.Shop:
-                    return game.CampShopUnlocked?null:"到达第 1 章第 39 天后解锁";
+                    return "到达第 1 章第 39 天后解锁";
                 case CampPage.Talent:
-                    return game.CampTalentUnlocked?null:"到达第 1 章第 1 天后解锁";
+                    return "到达第 1 章第 1 天后解锁";
                 case CampPage.Chests:
-                    return game.CampChestsUnlocked?null:"到达第 3 章第 30 天后解锁";
+                    return "到达第 3 章第 30 天后解锁";
                 default:
                     return null;
             }
@@ -237,14 +234,7 @@ namespace CapybaraRebuild
 
         private bool CampBadgeVisible(CampPage page)
         {
-            switch(page)
-            {
-                case CampPage.Shop: return game.CampStock?.chests.Any(chest=>game.ChestOffer(chest).currency==0)==true;
-                case CampPage.Equipment: return game.CanForge || game.BackpackEquipment.Any();
-                case CampPage.Talent: return game.CanTrainTalent;
-                case CampPage.Chests: return game.HasCampChests;
-                default: return false;
-            }
+            return campOverview == null ? game.CampTabBadge(page) : (campOverview.BadgeTabs & (1 << (int)page)) != 0;
         }
 
         private void SelectCampPage(CampPage page,string lockMessage)

@@ -1,6 +1,6 @@
 {
     "name": "Capybara.Game",
-    "references": ["Capybara.Spine", "UnityEngine.UI", "YooAsset", "GameProto"],
+    "references": ["Capybara.Spine", "UnityEngine.UI", "YooAsset", "GameProto", "ET.Core"],
     "overrideReferences": true,
     "precompiledReferences": ["Newtonsoft.Json.dll"],
     "autoReferenced": true

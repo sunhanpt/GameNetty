@@ -126,7 +126,7 @@ namespace ET.Server
             };
         }
 
-        private static bool ValidateSession(Session session, Player player, G2C_CapybaraAdventure response)
+        internal static bool ValidateSession(Session session, Player player, IResponse response)
         {
             if (session != null && !session.IsDisposed && player != null && !player.IsDisposed &&
                 player.GetComponent<PlayerSessionComponent>()?.Session == session)
@@ -134,8 +134,9 @@ namespace ET.Server
                 return true;
             }
 
-            response.StateJson = null;
-            Reject(response, ErrorCore.ERR_UnverifiedSessionSendMessage, "登录会话已失效，请重新登录。");
+            if (response is G2C_CapybaraAdventure snapshot) snapshot.StateJson = null;
+            response.Error = ErrorCore.ERR_UnverifiedSessionSendMessage;
+            response.Message = "登录会话已失效，请重新登录。";
             return false;
         }
 

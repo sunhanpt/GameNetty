@@ -37,16 +37,19 @@ namespace CapybaraRebuild
         private long revision;
         private bool syncRequired;
         private (AdventureCommand Command, long Revision, string Id, Action<AdventureResult> OnSuccess)? pendingCommand;
-        private Adventure journeyToResume;
+        private ET.CampOverviewData campOverview;
+        private Phase resumePhase;
+        private Func<Task<(Profile Profile, long Revision, long Day, Phase Resume)>> readCampProfile;
 
-        public static async Task<(Adventure Camp, Adventure PendingJourney)> PrepareCampEntryAsync(AdventureCatalog catalog, AdventureReply snapshot,
+        public static async Task<Adventure> PrepareCampEntryAsync(AdventureCatalog catalog, ET.CampOverviewData view,
             Action<string> report = null)
         {
-            var preparedGame = await ReadSnapshotAsync(catalog, snapshot, report);
+            await PrepareAdventureConfigAsync(report);
             await PrepareUiAsync(UiGroup.Camp, report);
-            return preparedGame.Phase == Phase.Camp
-                ? (preparedGame, null)
-                : (await ReadSnapshotAsync(catalog, snapshot, report, campOnly: true), preparedGame);
+            // Map and actor renderers only need the selected chapter and pet from the save.
+            var profile = new Profile { campChapter = view.ChapterId, highest = view.ChapterId,
+                petId = view.PetId, stamina = view.Stamina, gold = view.Gold };
+            return new Adventure(catalog.Data, new Save { profile = profile }, null);
         }
 
         private static async Task PrepareViewAsync(Adventure adventure, Action<string> report = null)
@@ -114,7 +117,8 @@ namespace CapybaraRebuild
                 if (parent != null && parent.gameObject.activeInHierarchy) DrawLearnedSkills(parent);
             });
 
-        public void Bind(AdventureCatalog activeCatalog, (Adventure Camp, Adventure PendingJourney) entry, long snapshotRevision,
+        public void Bind(AdventureCatalog activeCatalog, Adventure camp, ET.CampOverviewData overview, long snapshotRevision,
+            Func<Task<(Profile Profile, long Revision, long Day, Phase Resume)>> readProfile,
             Func<AdventureCommand, long, string, Task<AdventureReply>> send, Action leave, string playerName)
         {
             InitializeView();
@@ -123,8 +127,10 @@ namespace CapybaraRebuild
             sendCommand = send;
             leaveAdventure = leave;
             displayName = playerName;
-            game = entry.Camp;
-            journeyToResume = entry.PendingJourney;
+            game = camp;
+            campOverview = overview;
+            resumePhase = (Phase)overview.ResumePhase;
+            readCampProfile = readProfile;
             revision = snapshotRevision;
             pendingCommand = null;
             syncRequired = false;
@@ -134,12 +140,11 @@ namespace CapybaraRebuild
         }
 
         private static async Task<Adventure> ReadSnapshotAsync(AdventureCatalog catalog, AdventureReply reply,
-            Action<string> report, bool campOnly = false)
+            Action<string> report)
         {
             var save = AdventureCatalog.Read<Save>(reply.StateJson);
             if (save?.version != 1 || save.profile == null)
                 throw new InvalidOperationException("Invalid adventure snapshot.");
-            if (campOnly) save.run = null;
             await PrepareAdventureConfigAsync(report);
             if (save.run != null && save.run.challengeMode != 0)
                 await PrepareChallengeConfigAsync(report);
@@ -148,29 +153,53 @@ namespace CapybaraRebuild
             return new Adventure(catalog.Data, save, null, () => DateTime.UtcNow.AddHours(8).Date + dayOffset);
         }
 
-        private Adventure PendingJourney
+        private bool HasPendingJourney
         {
             get
             {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                if (normalAdventure != null) return null;
+                if (normalAdventure != null) return false;
 #endif
-                return journeyToResume;
+                return resumePhase != Phase.Camp;
             }
+        }
+
+        private async Task EnsureCampProfileAsync()
+        {
+            if (campOverview == null) return;
+            var details = await readCampProfile();
+            if (this == null) return;
+            var offset = new DateTime(details.Day) - DateTime.UtcNow.AddHours(8).Date;
+            game = new Adventure(catalog.Data, new Save { profile = details.Profile }, null,
+                () => DateTime.UtcNow.AddHours(8).Date + offset);
+            revision = details.Revision;
+            resumePhase = details.Resume;
+            campOverview = null;
+            world.Refresh(game);
         }
 
         private void ResumeJourney()
         {
-            var journey = PendingJourney;
-            if (journey == null) return;
-            OpenWithAssets(() => PrepareViewAsync(journey, ShowAssetStatus), () =>
+            if (!HasPendingJourney) return;
+            Adventure journey = null;
+            long restoredRevision = 0;
+            OpenWithAssets(async () =>
             {
+                var reply = await sendCommand(new AdventureCommand(JourneyAction.Snapshot), revision, null);
+                if (reply.Error != 0) throw new InvalidOperationException(reply.Message);
+                journey = await ReadSnapshotAsync(catalog, reply, ShowAssetStatus);
+                await PrepareViewAsync(journey, ShowAssetStatus);
+                restoredRevision = reply.Revision;
+            }, () =>
+            {
+                revision = restoredRevision;
                 game = journey;
-                journeyToResume = null;
+                campOverview = null;
+                resumePhase = Phase.Camp;
                 ResetCampView();
                 world.Refresh(game);
                 Refresh();
-            });
+            }, needCampProfile: false);
         }
 
         private IEnumerator RunCommand(AdventureCommand command, Action<AdventureResult> completed, Action<AdventureResult> onSuccess = null)
@@ -243,6 +272,8 @@ namespace CapybaraRebuild
             }
 
             game = next;
+            campOverview = null;
+            resumePhase = Phase.Camp;
             revision = reply.Revision;
             pendingCommand = null;
             syncRequired = false;
