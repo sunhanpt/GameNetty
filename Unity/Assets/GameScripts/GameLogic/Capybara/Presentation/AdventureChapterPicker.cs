@@ -38,12 +38,13 @@ namespace CapybaraRebuild
             MountText(panel, "ChapterPicker/DrawChapterPicker/JournalCaption 4", value: $"体力  {game.Profile.stamina}/30", selectedFont: JournalFont());
             var rest = MountButton(panel, "ChapterPicker/DrawChapterPicker/休整", action: () => Change(JourneyAction.Rest, preserveScroll: true), name: "Rest from chapter picker");
             rest.interactable = game.Profile.stamina < 30;
-            MountButton(panel, "ChapterPicker/DrawChapterPicker/挑战", action: () =>
+            MountButton(panel, "ChapterPicker/DrawChapterPicker/挑战", action: () => OpenWithAssets(
+                () => GameAssets.PrepareChallengeConfigAsync(ShowAssetStatus), () =>
             {
                 campChallenges = true;
                 chapterPickerDetail = ChapterPickerDetail.None;
                 Refresh();
-            }, name: "Challenges from chapter picker");
+            }), name: "Challenges from chapter picker");
 
             var list = MountList(panel, "ChapterPicker/DrawChapterPicker/list");
             foreach (var chapter in chapters)

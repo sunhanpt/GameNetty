@@ -16,7 +16,11 @@ namespace CapybaraRebuild
     public static class GameAssets
     {
         public const string PackageName = "GameNetty";
+        internal const string AdventureConfigRoot = "Config/Adventure/";
+        internal const string LandProfilesAddress = AdventureConfigRoot + "landprofiles";
         private const string JourneySceneAddress = "Scenes/Adventure";
+        private const string OfflineStopsFile = "offlinestops";
+        private const string EventModelsFile = "eventmodels";
         public enum UiGroup { Camp, CampDetails, CampGear, Talent, Journey, Skills, Wheel, Result, Developer }
 
         // The collector uses the same grouping so loading one prefab does not pull in art for another screen.
@@ -51,13 +55,19 @@ namespace CapybaraRebuild
             };
         }
 
-        private static readonly string[] RulesTags = { "rules" };
-
-        // Renderers retain textures and prefabs across scene transitions. Keep their handles for the player lifetime.
+        // Common UI and hero assets survive scene transitions. World-specific handles retire in camp.
         private static readonly Dictionary<(string, Type), AssetHandle> Assets = new();
+        private const int WebLoadConcurrency = 6;
+        private static Queue<TaskCompletionSource<bool>> waitingLoadSlots = new();
+        private static int occupiedLoadSlots;
+        private static int activePreloads;
+        private static bool journeySceneClosed;
+        internal static bool WorldLoadsPending => activePreloads != 0;
         private static ResourcePackage package;
         private static Task initialization;
         private static Task catalogPreparation;
+        private static Task adventureConfigPreparation;
+        private static Task challengeConfigPreparation;
         private static Task battlePreparation;
         private static bool downloadBeforeLoading;
         private static bool preloadBeforeLoading;
@@ -71,6 +81,20 @@ namespace CapybaraRebuild
         private static string EditorLastLocalPackageKey => $"GameNetty.YooAsset.LastLocalBuild:{Application.dataPath}";
         private static string editorLocalPackage;
         private static bool editorUsesLocalBundles;
+
+        public static IEnumerable<string> EditorLocalRequiredLocations
+        {
+            get
+            {
+                yield return AdventureConfigRoot + AdventureConfigIndex.IndexFile;
+                yield return AdventureConfigRoot + AdventureConfigIndex.GameplayFile;
+                yield return AdventureConfigRoot + AdventureConfigIndex.ChallengesFile;
+                yield return AdventureConfigRoot + OfflineStopsFile;
+                yield return AdventureConfigRoot + EventModelsFile;
+                yield return LandProfilesAddress;
+                yield return JourneySceneAddress;
+            }
+        }
 
         public static bool EditorLocalBundlesEnabled
         {
@@ -97,15 +121,23 @@ namespace CapybaraRebuild
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetState()
         {
+            var previousSlots = waitingLoadSlots;
+            waitingLoadSlots = new();
+            occupiedLoadSlots = activePreloads = 0;
+            while (previousSlots.Count != 0)
+                previousSlots.Dequeue().TrySetCanceled();
             Assets.Clear();
             Preloads.Clear();
             UiPreparations.Clear();
             package = null;
             initialization = null;
             catalogPreparation = null;
+            adventureConfigPreparation = null;
+            challengeConfigPreparation = null;
             battlePreparation = null;
             downloadBeforeLoading = false;
             preloadBeforeLoading = false;
+            journeySceneClosed = false;
             spriteAddresses = null;
 #if UNITY_EDITOR
             string playOnce = SessionState.GetString(EditorLocalPackageKey, string.Empty);
@@ -134,7 +166,28 @@ namespace CapybaraRebuild
 #endif
 
         public static Task PrepareCatalogAsync(Action<string> report = null) =>
-            Retryable(ref catalogPreparation, () => PrepareAsync(RulesTags, report));
+            Retryable(ref catalogPreparation, () => PrepareConfigAsync(report, AdventureConfigIndex.IndexFile));
+
+        internal static Task PrepareAdventureConfigAsync(Action<string> report = null) =>
+            Retryable(ref adventureConfigPreparation, () => PrepareConfigAsync(report,
+                AdventureConfigIndex.GameplayFile, OfflineStopsFile, EventModelsFile));
+
+        internal static Task PrepareChallengeConfigAsync(Action<string> report = null) =>
+            Retryable(ref challengeConfigPreparation, () => PrepareConfigAsync(report, AdventureConfigIndex.ChallengesFile));
+
+        private static async Task PrepareConfigAsync(Action<string> report, params string[] names)
+        {
+            await Retryable(ref initialization, InitializeAsync);
+            var locations = names.Select(name => AdventureConfigRoot + name).ToArray();
+            foreach (string location in locations)
+            {
+                if (!package.CheckLocationValid(location))
+                    throw new InvalidOperationException($"YooAsset 清单缺少配置资源 {location}，请检查当前平台的资源版本。");
+            }
+
+            if (preloadBeforeLoading || downloadBeforeLoading)
+                await PrepareLocationsAsync(locations, report);
+        }
 
         internal static Task PrepareUiAsync(UiGroup group, Action<string> report = null)
         {
@@ -158,7 +211,7 @@ namespace CapybaraRebuild
             var additional = group switch
             {
                 UiGroup.Camp => InDirectory("actor", "SpineActors/Hero/").Concat(InDirectory("ui", "Reference/CampMenu/"))
-                    .Concat(new[] { "Reference/Magic", "Reference/Town-sky-1", "Config/LandScenery",
+                    .Concat(new[] { "Reference/Magic", "Reference/Town-sky-1", LandProfilesAddress,
                         "Reference/Hero", "Art/Hero", "Art/Pet", "Art/SeaCurrent", "Art/SeaDusk", "Art/SeaNight" }),
                 UiGroup.CampGear => InDirectory("ui", "Reference/CampPages/"),
                 UiGroup.Talent => InDirectory("ui", "Reference/CampTalent/"),
@@ -235,6 +288,7 @@ namespace CapybaraRebuild
 
         public static async Task<JourneyScene> LoadJourneySceneAsync()
         {
+            journeySceneClosed = false;
             SceneHandle handle = package.LoadSceneAsync(JourneySceneAddress, LoadSceneMode.Additive);
             await handle.Task;
             if (handle.Status == EOperationStatus.Succeed)
@@ -301,7 +355,12 @@ namespace CapybaraRebuild
             await CheckAsync(package.UpdatePackageManifestAsync(version.PackageVersion));
 #if UNITY_EDITOR
             if (editorUsesLocalBundles)
+            {
+                string missing = EditorLocalRequiredLocations.FirstOrDefault(location => !package.CheckLocationValid(location));
+                if (missing != null)
+                    throw new InvalidDataException($"本地资源包 {version.PackageVersion} 缺少 {missing}。请运行 Build and Play Local Bundles 重建。");
                 Debug.Log($"YooAsset 已加载本地资源包 {version.PackageVersion}。{editorLocalPackage}");
+            }
 #endif
         }
 
@@ -318,7 +377,7 @@ namespace CapybaraRebuild
                 preloadBeforeLoading = true;
                 return new WebPlayModeParameters
                 {
-                    BundleLoadingMaxConcurrency = 6,
+                    BundleLoadingMaxConcurrency = WebLoadConcurrency,
                     WebRemoteFileSystemParameters = FileSystemParameters.CreateDefaultWebRemoteFileSystemParameters(
                         new EditorBundleFiles(editorLocalPackage), disableUnityWebCache: true)
                 };
@@ -343,7 +402,7 @@ namespace CapybaraRebuild
             preloadBeforeLoading = true;
             return new WebPlayModeParameters
             {
-                BundleLoadingMaxConcurrency = 6,
+                BundleLoadingMaxConcurrency = WebLoadConcurrency,
 #if MINIGAME_SUBPLATFORM_WEIXIN || TUANJIE_WEIXINMINIGAME
                 // The Weixin export serves YooAsset bundles from COS and omits StreamingAssets.
                 WebServerFileSystemParameters = remote == null ?
@@ -379,17 +438,45 @@ namespace CapybaraRebuild
             Type AssetType(string address) => spriteAddresses.Contains(address) ? typeof(Sprite) : typeof(Object);
 
             string[] missing = locations.Where(address => !Assets.ContainsKey((address, AssetType(address)))).ToArray();
-            const int batchSize = 8;
-            for (int start = 0; start < missing.Length; start += batchSize)
+            if (missing.Length == 0) return;
+            int next = 0, completed = 0;
+            bool failed = false;
+            var session = waitingLoadSlots;
+            activePreloads++;
+            try
             {
-                report?.Invoke($"正在准备游戏资源… {start * 100 / missing.Length}%");
-                var work = new Task[Math.Min(batchSize, missing.Length - start)];
-                for (int i = 0; i < work.Length; i++)
+                report?.Invoke("正在准备游戏资源… 0%");
+                var workers = new Task[Math.Min(WebLoadConcurrency, missing.Length)];
+                for (int i = 0; i < workers.Length; i++)
+                    workers[i] = LoadNextAsync();
+                await Task.WhenAll(workers);
+            }
+            finally
+            {
+                if (session == waitingLoadSlots && --activePreloads == 0 && journeySceneClosed)
+                    ReleaseWorldAssetsExcept(null);
+            }
+
+            async Task LoadNextAsync()
+            {
+                // Continuations run on Unity's main thread. A free slot immediately takes the next address.
+                while (!failed && next < missing.Length)
                 {
-                    string address = missing[start + i];
-                    work[i] = PreloadAssetAsync(address, AssetType(address));
+                    if (session != waitingLoadSlots) throw new OperationCanceledException();
+                    string address = missing[next++];
+                    try
+                    {
+                        await PreloadAssetAsync(address, AssetType(address));
+                        completed++;
+                        if (report != null)
+                            report($"正在准备游戏资源… {completed * 100 / missing.Length}%");
+                    }
+                    catch
+                    {
+                        failed = true;
+                        throw;
+                    }
                 }
-                await Task.WhenAll(work);
             }
         }
 
@@ -413,17 +500,40 @@ namespace CapybaraRebuild
 
         private static async Task LoadAndKeepAsync(string address, Type type)
         {
-            AssetHandle handle = type == typeof(Object) ? package.LoadAssetAsync(address) : package.LoadAssetAsync(address, type);
-            await handle.Task;
-            if (handle.Status == EOperationStatus.Succeed)
+            var slots = waitingLoadSlots;
+            if (occupiedLoadSlots == WebLoadConcurrency)
             {
-                Assets.Add((address, type), handle);
-                return;
+                // Hand off on the Unity thread, including single-threaded Weixin players.
+                var slot = new TaskCompletionSource<bool>();
+                slots.Enqueue(slot);
+                await slot.Task;
             }
-
-            string error = handle.LastError;
-            handle.Release();
-            throw new InvalidOperationException($"无法预加载 {address}。{error}");
+            else occupiedLoadSlots++;
+            try
+            {
+                AssetHandle handle = type == typeof(Object) ? package.LoadAssetAsync(address) : package.LoadAssetAsync(address, type);
+                await handle.Task;
+                if (slots != waitingLoadSlots)
+                {
+                    if (handle.IsValid) handle.Release();
+                    throw new OperationCanceledException();
+                }
+                if (handle.Status == EOperationStatus.Succeed)
+                {
+                    Assets.Add((address, type), handle);
+                    return;
+                }
+                string error = handle.LastError;
+                handle.Release();
+                throw new InvalidOperationException($"无法预加载 {address}。{error}");
+            }
+            finally
+            {
+                if (slots.Count > 0)
+                    slots.Dequeue().SetResult(true);
+                else if (slots == waitingLoadSlots)
+                    occupiedLoadSlots--;
+            }
         }
 
         private static async Task CheckAsync(AsyncOperationBase operation)
@@ -431,6 +541,26 @@ namespace CapybaraRebuild
             await operation.Task;
             if (operation.Status != EOperationStatus.Succeed)
                 throw new InvalidOperationException(operation.Error);
+        }
+
+        internal static bool IsWorldAsset(string address) =>
+            address.StartsWith("Map/", StringComparison.Ordinal) ||
+            address.StartsWith("EnemyRigs/", StringComparison.Ordinal) ||
+            address.StartsWith("SpineActors/Fight/", StringComparison.Ordinal) ||
+            address.StartsWith("Reference/CombatEffects/", StringComparison.Ordinal);
+
+        internal static void ReleaseWorldAssetsExcept(HashSet<string> keep)
+        {
+            var retired = Assets.Keys.Where(key => IsWorldAsset(key.Item1) && keep?.Contains(key.Item1) != true).ToArray();
+            foreach (var key in retired)
+            {
+                Assets[key].Release();
+                Assets.Remove(key);
+                SpinePoseSource.ForgetSkeleton(key.Item1);
+            }
+            battlePreparation = null;
+            if (retired.Length != 0)
+                package.UnloadUnusedAssetsAsync();
         }
 
 #if UNITY_EDITOR && UNITY_WEBGL
@@ -503,7 +633,13 @@ namespace CapybaraRebuild
 
             public Scene Scene => handle.SceneObject;
 
-            public Task UnloadAsync() => CheckAsync(handle.UnloadAsync());
+            public async Task UnloadAsync()
+            {
+                await CheckAsync(handle.UnloadAsync());
+                journeySceneClosed = true;
+                if (!WorldLoadsPending)
+                    ReleaseWorldAssetsExcept(null);
+            }
         }
     }
 }

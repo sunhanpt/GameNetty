@@ -7,9 +7,9 @@ namespace CapybaraRebuild
     public sealed partial class Adventure
     {
         internal static readonly string[] TalentAttributes = { "HPMax", "Attack", "Defence" };
-        internal IReadOnlyList<Talent> TalentStages => data.talents ?? Array.Empty<Talent>();
-        internal IReadOnlyList<TalentRank> TalentRanks => data.talentRanks ?? Array.Empty<TalentRank>();
-        internal IReadOnlyList<TalentMilestone> TalentMilestones => data.talentMilestones ?? Array.Empty<TalentMilestone>();
+        internal IReadOnlyList<Talent> TalentStages => data.talents;
+        internal IReadOnlyList<TalentRank> TalentRanks => data.talentRanks;
+        internal IReadOnlyList<TalentMilestone> TalentMilestones => data.talentMilestones;
         internal Talent CurrentTalent => FindTalent(out _);
 
         private bool HasIndividualTalentLevels => Profile.talentAttributeLevels?.Length == TalentAttributes.Length;

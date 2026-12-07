@@ -8,10 +8,10 @@
 | --- | --- | --- |
 | 旅程场景 | HotUpdate/Scenes | scene，单独打包 |
 | UI 预制体、图标、字体 | HotUpdate/UI、HotUpdate/Reference | ui、art，预制体按使用阶段打包，图标按目录、字体按文件打包 |
-| 地图与地形配置 | HotUpdate/Map、HotUpdate/Art、HotUpdate/Config/LandScenery.json | map、art，地图按图块或子目录打包 |
+| 地图与地形配置 | HotUpdate/Map、HotUpdate/Art、HotUpdate/Config/Adventure/landprofiles.bytes | map、art，地图按图块或子目录打包 |
 | 玩家、怪物及事件 Spine | HotUpdate/SpineActors、HotUpdate/EnemyRigs | actor、enemy，每个角色或怪物模型的骨骼、图集与覆盖配置同包 |
 | 战斗特效及音频 | HotUpdate/Reference/CombatEffects、HotUpdate/Audio | effect、audio，按目录打包 |
-| 玩法配置 | HotUpdate/Config | rules，三份旅程规则表一起打包 |
+| 玩法配置 | HotUpdate/Config/Adventure | 登录索引、营地正文、挑战正文分别打包 |
 
 主场景 Assets/Scenes/main.unity、登录封面、Router 地址和资源服务器地址随 Player 发布。团结编辑器默认使用模拟模式读取工程资源，可以通过 YooAsset 菜单切换到本地 Bundle。
 
@@ -28,6 +28,10 @@
 
 客户端在新状态资源就绪后才应用对应的服务器快照。加载失败时可以通过游戏内的「同步进度」重试。营地背景下载失败时仍保留已可操作的营地界面。首进营地的角色名称使用已有的通用字体，省去单独下载另一套字体。
 
+微信和 WebGL 的资源预加载共用 6 个加载名额。一个地址完成就开始下一个，同时请求相同地址和类型会复用同一个任务。回到营地或切换营地地图后，待旧画面销毁、资源准备完成，保留当前地图所需的资源，释放旧地图、普通敌人骨骼与战斗专用特效。通用 UI 和主角继续复用。退出旅程场景时也会回收这批世界资源。
+
+营地使用 `Magic.ttf`，后备字体 `AdventureFallback.ttf` 只包含主字体缺少的字形。完整字库保留在 `AdventureFont.ttf`。替换任一源字体后，在项目根目录执行 `powershell -NoProfile -File Tools/Build-AdventureFallbackFont.ps1`，脚本逐个校验补充码位后才写入输出。重新构建微信资源包后，可对比清单中营地依赖的去重 Bundle 字节数；在真机上分别记录冷缓存进营地时间和连续三个章节返回营地后的内存。
+
 按同一份旧构建清单 `20261203124035460` 的 Bundle 大小估算，首次进入普通营地前等待的资源由约 39.61 MiB 降至约 22.28 MiB。此估算使用旧布局的依赖和文件大小，只统计 YooAsset Bundle。新分包的实际下载量以重新构建后的清单和真机记录为准。
 
 验收时使用清缓存后的首次进入营地统计下载字节和耗时，并区分按钮可操作与地图背景完整显示两个时间点。用另一个已进入战斗的存档验证恢复流程，再检查首次打开商店、天赋和结算技能册时的下载记录。
@@ -42,8 +46,17 @@
 
 1. 在团结编辑器中切到要发布的平台，执行 **GameNetty → YooAsset → Build Content**。构建产物位于 Unity/Bundles/<平台>/GameNetty/<版本>，同一份资源会复制到 Unity/Assets/StreamingAssets/yoo/GameNetty，供首次构建 Player 使用。各平台分别构建。
 2. 构建 Player 前在 GameAssetDelivery.json 配置对应平台的 COS 目录。微信小游戏优先使用 weixinCosRoot，其余平台使用 cosRoot。未配置远程地址时使用内置资源。
-3. 后续纯资源更新重新执行 **Build Content**，按下方流程发布该平台的版本目录。客户端下次启动并进入游戏时读取资源版本。原生端按入口标签下载缺少的包，WebGL 和微信小游戏分批异步预加载对应入口的资源。
-4. 修改 GameData.json、OfflineJourneyStops.json 或 JourneyEventModels.json 时，资源包和 .NET 服务端需要用同一提交重新构建并一起发布。客户端进程会使用启动后加载的资源版本，已经打开的客户端需要重新启动才能使用新版本。
+3. 后续纯资源更新重新执行 **Build Content**，按下方流程发布该平台的版本目录。客户端下次启动并进入游戏时读取资源版本。原生端按入口标签下载缺少的包，WebGL 和微信小游戏按并发上限异步预加载对应入口的资源。
+4. 修改玩法源表后先运行 Luban 生成命令。资源包和 .NET 服务端使用同一份生成结果。已经打开的客户端需要重新启动才能使用新版本。
+
+### Luban 配表
+
+在 [Config/Excel/AdventureConfig](../../Config/Excel/AdventureConfig) 修改源表，然后运行 [GenConfig_Adventure.bat](../../Tools/Luban/GenConfig_Adventure.bat)。现有的客户端和服务端 Luban 脚本也会调用它。
+
+- 源表沿用 JSON。Luban 根据 `AdventureConfig.xml` 校验字段类型并生成 C# 读取器与 `.bytes`。像 `Challenge.rewardStage` 这样的可空列表使用 `{"values": [...]}`，省略字段表示未配置。
+- 新增玩法字段时，在规则模型和 [AdventureConfigMapping.cs](../../Unity/Assets/GameScripts/GameLogic/Capybara/Rules/AdventureConfigMapping.cs) 中补齐对应字段的读取。
+- 客户端从 YooAsset 加载 `.bytes`。服务端将共享玩法 `.bytes` 嵌入 `CapybaraRules.dll`。`landprofiles.bytes` 仅用于客户端表现。索引格式、加载时机和验证方法见 [冒险策划表按需加载](AdventureConfigOnDemand.md)。
+- 首次切换到 Luban 需要一起发布新版客户端、YooAsset 资源包和服务端。后续仅调整配置数据时，两端使用同一份新规则字节。
 
 命令行构建使用团结编辑器的 -executeMethod GameNetty.Editor.GameNettyAssetBuild.Build。可通过环境变量 GAMENETTY_ASSET_VERSION 指定版本，默认使用 UTC 时间生成版本号。
 
@@ -112,9 +125,9 @@ $cosRoot = (Get-Content '.\Unity\Assets\Resources\GameAssetDelivery.json' -Raw |
 
 | 菜单 | 用途 |
 | --- | --- |
-| **Build Local Bundles** | 为编辑器所在系统构建 Standalone Bundle，校验清单、文件大小及 Bundle 哈希，并记住校验通过的版本。 |
+| **Build Local Bundles** | 为编辑器所在系统构建 Standalone Bundle，校验当前客户端所需的配置和场景地址、文件大小及 Bundle 哈希，并记住校验通过的版本。 |
 | **Build and Play Local Bundles** | 构建、校验并打开 `main.unity` 进入 Play。 |
-| **Play Last Local Bundles** | 重新校验上次记录的本地包并进入 Play。 |
-| **Use Local Bundles in Editor** | 勾选后，普通 Play 使用上次记录的本地包。取消勾选后恢复工程资源模拟模式。两条本地 Play 命令可以单次使用实包。 |
+| **Play Last Local Bundles** | 校验上次记录的本地包。旧清单缺少当前配置或文件校验失败时自动重建，然后进入 Play。 |
+| **Use Local Bundles in Editor** | 勾选后，普通 Play 会先检查上次包的清单。清单不兼容时会列出缺失的资源，并提示使用 **Build and Play Local Bundles**。取消勾选后恢复工程资源模拟模式。两条本地 Play 命令可以单次使用实包。 |
 
 Windows 资源包位于 `Unity/Library/GameNetty/LocalBundles/StandaloneWindows64/GameNetty/<版本>`。控制台显示 `YooAsset 已加载本地资源包`、版本和目录后，可点击「进入营地」验证游戏场景、地图、UI 和动画。资源读取走本地，登录和玩法数据仍走当前配置的 GameNetty 服务器。

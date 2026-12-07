@@ -11,40 +11,41 @@ namespace CapybaraRebuild
     [Serializable]
     public sealed class GameData
     {
-        public Chapter[] chapters;
-        public Chapter[] dailyRoute;
-        public WheelDefinition[] wheels;
-        public ChapterMap[] maps;
+        public AdventureRows<Chapter> chapters;
+        public AdventureRows<Chapter> dailyRoute;
+        public AdventureRows<WheelDefinition> wheels;
+        public AdventureRows<ChapterMap> maps;
         public RecordedOpening recordedOpening;
         public StageGate damageStatisticsUnlock;
         public EnemyRetry enemyRetry;
-        public Challenge[] challenges;
-        public ChallengeOffer[] challengeOffers;
-        public TowerChest[] towerChests;
-        public EnemyNumberAttributes[] enemyNumberAttributes;
+        public AdventureRows<Challenge> challenges;
+        public AdventureRows<ChallengeOffer> challengeOffers;
+        public AdventureRows<TowerChest> towerChests;
+        public AdventureRows<EnemyNumberAttributes> enemyNumberAttributes;
         public string rogueWaveGrowth;
         public int angelRecoveryPercent;
-        public Talent[] talents;
-        public TalentRank[] talentRanks;
-        public Relic[] relics;
-        public ActivityReward[] activity;
-        public TalentMilestone[] talentMilestones;
-        public EventType[] events;
-        public EventResource[] resources;
-        public Monster[] monsters;
-        public Member[] members;
-        public Skill[] builds;
+        public AdventureRows<Talent> talents;
+        public AdventureRows<TalentRank> talentRanks;
+        public AdventureRows<Relic> relics;
+        public AdventureRows<ActivityReward> activity;
+        public AdventureRows<TalentMilestone> talentMilestones;
+        public AdventureRows<EventType> events;
+        public AdventureRows<EventResource> resources;
+        public AdventureRows<Monster> monsters;
+        public AdventureRows<Member> members;
+        public AdventureRows<Skill> builds;
         public int[] skillRefreshWeights;
-        public Drop[] drops;
-        public Item[] items;
-        public Pet[] pets;
-        public Stat[] stats;
-        public Experience[] experience;
-        public Upgrade[] upgrades;
-        public Gear[] gear;
+        public AdventureRows<Drop> drops;
+        public AdventureRows<Item> items;
+        public AdventureRows<Pet> pets;
+        public AdventureRows<Stat> stats;
+        public AdventureRows<Experience> experience;
+        public AdventureRows<Upgrade> upgrades;
+        public AdventureRows<Gear> gear;
         public CampCatalog campCatalog;
         public OfflineJourneyStops offlineJourneyStops;
         public JourneyEventModels journeyEventModels;
+        internal IReadOnlyList<ChallengeHeader> challengeHeaders;
 
 #if !CAPYBARA_SERVER
         public static GameData Load() => AdventureCatalog.Load().Data;

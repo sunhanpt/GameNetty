@@ -74,6 +74,8 @@ namespace CapybaraRebuild
             return (x+width*.5f,y,width,height);
         }
 
+        internal static void ForgetSkeleton(string address) => DataCache.Remove(address);
+
         private static SkeletonData Load(string path,string skeleton,string atlas,out Vector2 size)
         {
             string key=path+skeleton;

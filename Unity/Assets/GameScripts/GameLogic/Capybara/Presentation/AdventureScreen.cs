@@ -31,6 +31,8 @@ namespace CapybaraRebuild
         private Coroutine campWarmup;
         private bool journeyWarmed;
         private bool battleWarmupStarted;
+        private int campTrimFrame = -1;
+        private int? lastCampMap;
         private Text assetStatus;
         private bool busy, paused, playingBattle;
         private Text roundCaption, speedCaption, damageCaption, healthCaption, healthPercent;
@@ -101,6 +103,17 @@ namespace CapybaraRebuild
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             UpdateGmMenu();
 #endif
+            if (campTrimFrame >= 0 && Time.frameCount > campTrimFrame && game?.Phase == Phase.Camp &&
+                !busy && !playingBattle && campWarmup == null && !WorldLoadsPending
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                && normalAdventure == null
+#endif
+                )
+            {
+                campTrimFrame = -1;
+                world.TrimForCamp(game);
+                battleWarmupStarted = false;
+            }
             if(lastWidth!=Screen.width || lastHeight!=Screen.height || lastSafeArea!=Screen.safeArea ||
                 !Mathf.Approximately(lastCanvasScale,canvas.scaleFactor)) LayoutPortrait();
             var phase=playingBattle?Phase.Battle:game?.Phase??Phase.Camp;
@@ -159,8 +172,19 @@ namespace CapybaraRebuild
                 UiChild(view,"Back to login").GetComponent<Button>().onClick.AddListener(LeaveAdventure);
                 return;
             }
-            if(game.Phase==Phase.Camp) DrawCamp();
-            else DrawJourney();
+            if(game.Phase==Phase.Camp)
+            {
+                int mapId = game.Map?.id ?? 0;
+                if (lastCampMap != mapId)
+                    campTrimFrame = Time.frameCount;
+                lastCampMap = mapId;
+                DrawCamp();
+            }
+            else
+            {
+                lastCampMap = null;
+                DrawJourney();
+            }
             RefreshJourneyCoins();
             UpdateSaveError();
             if (StreamsAssets && game.Phase == Phase.Camp && campWarmup == null &&
@@ -1014,11 +1038,16 @@ namespace CapybaraRebuild
         private async void StartGmRun(int id,int seed)
         {
             if(busy) return;
-            var test=(normalAdventure??game).CreateGmRun(gmMode,id,seed);
-            if(test==null) return;
+            var source=normalAdventure??game;
+            int mode=gmMode;
+            Adventure test;
             busy=true;
             try
             {
+                if(mode!=0) await GameAssets.PrepareChallengeConfigAsync(ShowAssetStatus);
+                if(this==null) return;
+                test=source.CreateGmRun(mode,id,seed);
+                if(test==null) return;
                 // A GM run executes commands locally, so keep all debug map and rig choices available.
                 await GameAssets.PrepareGmAssetsAsync();
             }
@@ -1029,7 +1058,11 @@ namespace CapybaraRebuild
             }
             finally
             {
-                if(this!=null) busy=false;
+                if(this!=null)
+                {
+                    busy=false;
+                    ShowAssetStatus(null);
+                }
             }
             if(this==null) return;
             if(normalAdventure==null)
@@ -1049,6 +1082,7 @@ namespace CapybaraRebuild
             if(busy) return;
             var normal=normalAdventure;
             normalAdventure=null;
+            lastCampMap = null;
             CloseGmMenu();
             paused=normalBattlePaused;
             speed=normalBattleSpeed;

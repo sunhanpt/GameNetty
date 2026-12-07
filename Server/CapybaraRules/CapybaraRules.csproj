@@ -7,8 +7,12 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Unity/Assets/GameScripts/GameLogic/Capybara/Rules/*.cs" Link="Rules/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="../../Unity/Assets/HotUpdate/Config/GameData.json" LogicalName="GameData.json" />
-    <EmbeddedResource Include="../../Unity/Assets/HotUpdate/Config/OfflineJourneyStops.json" LogicalName="OfflineJourneyStops.json" />
-    <EmbeddedResource Include="../../Unity/Assets/HotUpdate/Config/JourneyEventModels.json" LogicalName="JourneyEventModels.json" />
+    <Compile Include="../../Unity/Assets/GameScripts/GameProto/Generate/AdventureConfig/*.cs" Link="Config/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../Unity/Assets/HotUpdate/Config/Adventure/adventureindex.bytes" LogicalName="adventureindex.bytes" />
+    <EmbeddedResource Include="../../Unity/Assets/HotUpdate/Config/Adventure/adventuredata.bytes" LogicalName="adventuredata.bytes" />
+    <EmbeddedResource Include="../../Unity/Assets/HotUpdate/Config/Adventure/adventurechallenges.bytes" LogicalName="adventurechallenges.bytes" />
+    <EmbeddedResource Include="../../Unity/Assets/HotUpdate/Config/Adventure/offlinestops.bytes" LogicalName="offlinestops.bytes" />
+    <EmbeddedResource Include="../../Unity/Assets/HotUpdate/Config/Adventure/eventmodels.bytes" LogicalName="eventmodels.bytes" />
+    <ProjectReference Include="../ThirdParty/ThirdParty.csproj" />
   </ItemGroup>
 </Project>

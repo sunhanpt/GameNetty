@@ -18,6 +18,8 @@ dotnet %LUBAN_DLL% ^
 
 if errorlevel 1 exit /b %ERRORLEVEL%
 
+call "%~dp0GenConfig_Adventure.bat"
+if errorlevel 1 exit /b %ERRORLEVEL%
 
 echo ==================== FuncConfig : GenClientFinish ====================
 

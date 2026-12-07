@@ -42,11 +42,11 @@ namespace CapybaraRebuild
         public static async Task<(Adventure Camp, Adventure PendingJourney)> PrepareCampEntryAsync(AdventureCatalog catalog, AdventureReply snapshot,
             Action<string> report = null)
         {
-            var preparedGame = ReadSnapshot(catalog, snapshot);
+            var preparedGame = await ReadSnapshotAsync(catalog, snapshot, report);
             await PrepareUiAsync(UiGroup.Camp, report);
             return preparedGame.Phase == Phase.Camp
                 ? (preparedGame, null)
-                : (ReadSnapshot(catalog, snapshot, campOnly: true), preparedGame);
+                : (await ReadSnapshotAsync(catalog, snapshot, report, campOnly: true), preparedGame);
         }
 
         private static async Task PrepareViewAsync(Adventure adventure, Action<string> report = null)
@@ -133,12 +133,16 @@ namespace CapybaraRebuild
             Refresh();
         }
 
-        private static Adventure ReadSnapshot(AdventureCatalog catalog, AdventureReply reply, bool campOnly = false)
+        private static async Task<Adventure> ReadSnapshotAsync(AdventureCatalog catalog, AdventureReply reply,
+            Action<string> report, bool campOnly = false)
         {
             var save = AdventureCatalog.Read<Save>(reply.StateJson);
             if (save?.version != 1 || save.profile == null)
                 throw new InvalidOperationException("Invalid adventure snapshot.");
             if (campOnly) save.run = null;
+            await PrepareAdventureConfigAsync(report);
+            if (save.run != null && save.run.challengeMode != 0)
+                await PrepareChallengeConfigAsync(report);
             var serverDay = new DateTime(reply.GameDayTicks);
             var dayOffset = serverDay - DateTime.UtcNow.AddHours(8).Date;
             return new Adventure(catalog.Data, save, null, () => DateTime.UtcNow.AddHours(8).Date + dayOffset);
@@ -203,11 +207,14 @@ namespace CapybaraRebuild
                 yield break;
             }
 
+            var readSnapshot = ReadSnapshotAsync(catalog, reply, ShowAssetStatus);
+            while (!readSnapshot.IsCompleted) yield return null;
+            ShowAssetStatus(null);
             Adventure next;
             AdventureResult result = null;
             try
             {
-                next = ReadSnapshot(catalog, reply);
+                next = readSnapshot.GetAwaiter().GetResult();
                 error = reply.Error == 0 ? null : reply.Message;
                 if (reply.Error == 0)
                     result = string.IsNullOrEmpty(reply.ResultJson) ? new AdventureResult() :

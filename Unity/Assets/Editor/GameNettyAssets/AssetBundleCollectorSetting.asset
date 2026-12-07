@@ -27,30 +27,51 @@ MonoBehaviour:
     Groups:
     - GroupName: Rules
       GroupDesc:
-      AssetTags: journey;rules
+      AssetTags: rules
       ActiveRuleName: EnableGroup
       Collectors:
-      - CollectPath: Assets/HotUpdate/Config/GameData.json
+      - CollectPath: Assets/HotUpdate/Config/Adventure/adventureindex.bytes
         CollectorGUID: fcb82a358d2dc2a4aa2d1da22d4196cd
         CollectorType: 0
         AddressRuleName: GameAssetAddress
-        PackRuleName: PackDirectory
+        PackRuleName: PackSeparately
         FilterRuleName: CollectAll
         AssetTags:
         UserData:
-      - CollectPath: Assets/HotUpdate/Config/OfflineJourneyStops.json
+    - GroupName: RuleBodies
+      GroupDesc:
+      AssetTags:
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/Config/Adventure/adventuredata.bytes
+        CollectorGUID: 5e48b6df05fe43beae320f63afddb12c
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackSeparately
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Config/Adventure/adventurechallenges.bytes
+        CollectorGUID: 4b4a931f6cb548d694528816d47461bd
+        CollectorType: 0
+        AddressRuleName: GameAssetAddress
+        PackRuleName: PackSeparately
+        FilterRuleName: CollectAll
+        AssetTags:
+        UserData:
+      - CollectPath: Assets/HotUpdate/Config/Adventure/offlinestops.bytes
         CollectorGUID: 718c7247332b47c8a136432b2d09a270
         CollectorType: 0
         AddressRuleName: GameAssetAddress
-        PackRuleName: PackDirectory
+        PackRuleName: PackSeparately
         FilterRuleName: CollectAll
         AssetTags:
         UserData:
-      - CollectPath: Assets/HotUpdate/Config/JourneyEventModels.json
+      - CollectPath: Assets/HotUpdate/Config/Adventure/eventmodels.bytes
         CollectorGUID: 98c2614bfe344932a6e9e02e802a11cd
         CollectorType: 0
         AddressRuleName: GameAssetAddress
-        PackRuleName: PackDirectory
+        PackRuleName: PackSeparately
         FilterRuleName: CollectAll
         AssetTags:
         UserData:
@@ -271,7 +292,7 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags:
         UserData:
-      - CollectPath: Assets/HotUpdate/Config/LandScenery.json
+      - CollectPath: Assets/HotUpdate/Config/Adventure/landprofiles.bytes
         CollectorGUID: c69494c74abf4aa899a03d99ecfd50e7
         CollectorType: 0
         AddressRuleName: GameAssetAddress

@@ -152,7 +152,18 @@ namespace GameNetty.Editor
 
             try
             {
-                PlayLocal(GameAssets.EditorLastLocalPackage);
+                string directory = GameAssets.EditorLastLocalPackage;
+                try
+                {
+                    ValidateAndRememberLocal(directory);
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException)
+                {
+                    Debug.LogWarning($"上次本地包无法用于当前客户端，将重新构建。\n{error.Message}");
+                    directory = BuildHostBundles();
+                    ValidateAndRememberLocal(directory);
+                }
+                EnterLocalPlay(directory);
             }
             catch (Exception error)
             {
@@ -174,6 +185,11 @@ namespace GameNetty.Editor
         private static void PlayLocal(string directory)
         {
             ValidateAndRememberLocal(directory);
+            EnterLocalPlay(directory);
+        }
+
+        private static void EnterLocalPlay(string directory)
+        {
             EditorSceneManager.OpenScene(MainScene, OpenSceneMode.Single);
             SessionState.SetString(GameAssets.EditorLocalPackageKey, directory);
             EditorApplication.isPlaying = true;
@@ -181,18 +197,33 @@ namespace GameNetty.Editor
 
         private static string ValidateAndRememberLocal(string directory)
         {
-            string version = GameNettyAssetBuild.CheckPackage(directory, GameAssets.EditorHostTarget);
+            string version = GameNettyAssetBuild.CheckPackage(directory, GameAssets.EditorHostTarget, local: true);
             GameAssets.EditorLastLocalPackage = directory;
             return version;
         }
 
         [InitializeOnLoadMethod]
-        private static void RegisterPlayCleanup()
+        private static void RegisterPlayChecks()
         {
             EditorApplication.playModeStateChanged += state =>
             {
                 if (state == PlayModeStateChange.EnteredEditMode)
                     SessionState.EraseString(GameAssets.EditorLocalPackageKey);
+                if (state != PlayModeStateChange.ExitingEditMode || !GameAssets.EditorLocalBundlesEnabled ||
+                    !string.IsNullOrEmpty(SessionState.GetString(GameAssets.EditorLocalPackageKey, string.Empty)))
+                    return;
+
+                try
+                {
+                    GameNettyAssetBuild.CheckLocalManifest(GameAssets.EditorLastLocalPackage);
+                }
+                catch (Exception error)
+                {
+                    EditorApplication.isPlaying = false;
+                    Debug.LogException(error);
+                    EditorUtility.DisplayDialog("本地资源包无法运行",
+                        $"{error.Message}\n\n请从 GameNetty → YooAsset → Build and Play Local Bundles 重建并运行。", "确定");
+                }
             };
         }
 

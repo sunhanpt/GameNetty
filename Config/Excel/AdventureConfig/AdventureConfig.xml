@@ -1,0 +1,484 @@
+<module name="">
+    <bean name="ActivityReward">
+        <var name="id" type="int"/>
+        <var name="threshold" type="int"/>
+        <var name="prizes" type="array,Reward"/>
+    </bean>
+
+    <bean name="CampCatalog">
+        <var name="equipment" type="array,EquipmentItem"/>
+        <var name="chests" type="array,EquipmentChest"/>
+        <var name="pools" type="array,Drop"/>
+        <var name="diamonds" type="array,int"/>
+        <var name="gifts" type="array,CampGift"/>
+        <var name="chapterPacks" type="array,CampGift"/>
+        <var name="gemShopUnlock" type="StageGate"/>
+    </bean>
+
+    <bean name="CampGift">
+        <var name="id" type="int"/>
+        <var name="type" type="int"/>
+        <var name="chapter" type="int?"/>
+        <var name="rewards" type="array,Reward"/>
+    </bean>
+
+    <bean name="Challenge">
+        <var name="mode" type="int"/>
+        <var name="track" type="int"/>
+        <var name="id" type="int"/>
+        <var name="level" type="int"/>
+        <var name="unlock" type="int"/>
+        <var name="fee" type="int"/>
+        <var name="mapId" type="int?"/>
+        <var name="artMapId" type="int?"/>
+        <var name="firstSkill" type="int?"/>
+        <var name="ticketId" type="int?"/>
+        <var name="ticketLimit" type="int?"/>
+        <var name="legacyAvailable" type="bool?"/>
+        <var name="rewardStage" type="IntArray?"/>
+        <var name="dropID" type="IntArray?"/>
+        <var name="attributes" type="string?"/>
+        <var name="normalBattleAttr" type="string?"/>
+        <var name="eliteBattleAttr" type="string?"/>
+        <var name="bossBattleAttr" type="string?"/>
+        <var name="name" type="string"/>
+        <var name="waves" type="array,ChallengeWave"/>
+        <var name="prizes" type="array,Reward"/>
+    </bean>
+
+    <bean name="ChallengeOffer">
+        <var name="id" type="int"/>
+        <var name="count" type="int"/>
+        <var name="picks" type="int"/>
+        <var name="rounds" type="int"/>
+        <var name="source" type="int"/>
+        <var name="season" type="bool"/>
+    </bean>
+
+    <bean name="ChallengeOption">
+        <var name="id" type="int"/>
+        <var name="type" type="int"/>
+        <var name="weight" type="int"/>
+        <var name="memberId" type="int"/>
+        <var name="eventPointId" type="int"/>
+        <var name="buildId" type="int"/>
+    </bean>
+
+    <bean name="ChallengeWave">
+        <var name="members" type="array,int"/>
+        <var name="groups" type="IntArray?"/>
+        <var name="eventId" type="int?"/>
+        <var name="afterSkill" type="int?"/>
+        <var name="options" type="ChallengeOptionArray?"/>
+        <var name="attrs" type="string"/>
+        <var name="growth" type="string?"/>
+        <var name="prizes" type="RewardArray?"/>
+    </bean>
+
+    <bean name="Chapter">
+        <var name="name" type="string"/>
+        <var name="attributes" type="string"/>
+        <var name="normalBattleAttr" type="string"/>
+        <var name="eliteBattleAttr" type="string"/>
+        <var name="bossBattleAttr" type="string"/>
+        <var name="npcBattleAttr" type="string"/>
+        <var name="id" type="int"/>
+        <var name="totalStage" type="int"/>
+        <var name="maxRound" type="int"/>
+        <var name="mapId" type="int"/>
+        <var name="stageUpgradeGroup" type="int"/>
+        <var name="speedAdd" type="int"/>
+        <var name="stamina" type="int"/>
+        <var name="difficultStage" type="array,int"/>
+        <var name="startEvent" type="array,int"/>
+        <var name="normalEvent" type="array,int"/>
+        <var name="monsterGroup" type="array,int"/>
+        <var name="rewardStage" type="array,int"/>
+        <var name="staminaReturn" type="array,int"/>
+        <var name="dropID" type="array,int"/>
+        <var name="addSkills" type="array,int"/>
+        <var name="gold" type="array,Range"/>
+        <var name="journeyGold" type="array,Range"/>
+        <var name="journeyStage" type="int"/>
+        <var name="sweepCost" type="int"/>
+        <var name="queue" type="array,QueueBand"/>
+    </bean>
+
+    <bean name="ChapterMap">
+        <var name="id" type="int"/>
+        <var name="groundColor" type="string"/>
+        <var name="sky" type="array,int"/>
+        <var name="far" type="array,int"/>
+        <var name="middle" type="array,int"/>
+        <var name="ground" type="IntArray?"/>
+        <var name="farSpeed" type="float"/>
+        <var name="cloudSpeed" type="float"/>
+        <var name="hasArt" type="bool"/>
+    </bean>
+
+    <bean name="Drop">
+        <var name="id" type="int"/>
+        <var name="rewards" type="array,Reward"/>
+    </bean>
+
+    <bean name="EnemyNumberAttributes">
+        <var name="count" type="int"/>
+        <var name="normalAttr" type="array,int"/>
+        <var name="eliteAttr" type="array,int"/>
+        <var name="bossAttr" type="array,int"/>
+    </bean>
+
+    <bean name="EnemyRetry">
+        <var name="attributes" type="string"/>
+        <var name="thresholds" type="array,int"/>
+        <var name="maximum" type="int"/>
+    </bean>
+
+    <bean name="EquipmentChest">
+        <var name="id" type="int"/>
+        <var name="priceId" type="int"/>
+        <var name="singlePrice" type="int"/>
+        <var name="tenPrice" type="int"/>
+        <var name="singlePriceOrigin" type="int"/>
+        <var name="freeTimes" type="int"/>
+        <var name="quickDraw" type="int"/>
+        <var name="limitTimes" type="int"/>
+        <var name="gold" type="int"/>
+        <var name="first" type="array,int"/>
+        <var name="rates" type="array,Reward"/>
+    </bean>
+
+    <bean name="EquipmentItem">
+        <var name="id" type="int"/>
+        <var name="type" type="int"/>
+        <var name="quality" type="int"/>
+        <var name="name" type="string"/>
+        <var name="icon" type="string"/>
+        <var name="attributes" type="string"/>
+    </bean>
+
+    <bean name="EventResource">
+        <var name="id" type="int"/>
+        <var name="weight" type="int"/>
+        <var name="wheelId" type="int"/>
+        <var name="fortuneType" type="int?"/>
+        <var name="path" type="string"/>
+        <var name="wheelStory" type="string?"/>
+        <var name="wheelAction" type="string?"/>
+        <var name="battleGroups" type="IntArray?"/>
+        <var name="multiWave" type="bool?"/>
+    </bean>
+
+    <bean name="EventType">
+        <var name="id" type="int"/>
+        <var name="kind" type="int"/>
+        <var name="resources" type="array,int"/>
+    </bean>
+
+    <bean name="Experience">
+        <var name="id" type="int"/>
+        <var name="lv" type="int"/>
+        <var name="groupId" type="int"/>
+        <var name="expToNext" type="int"/>
+    </bean>
+
+    <bean name="GameData">
+        <var name="chapters" type="array,Chapter"/>
+        <var name="dailyRoute" type="array,Chapter"/>
+        <var name="wheels" type="array,WheelDefinition"/>
+        <var name="maps" type="array,ChapterMap"/>
+        <var name="recordedOpening" type="RecordedOpening"/>
+        <var name="damageStatisticsUnlock" type="StageGate"/>
+        <var name="enemyRetry" type="EnemyRetry"/>
+        <var name="challenges" type="array,Challenge"/>
+        <var name="challengeOffers" type="array,ChallengeOffer"/>
+        <var name="towerChests" type="array,TowerChest"/>
+        <var name="enemyNumberAttributes" type="array,EnemyNumberAttributes"/>
+        <var name="rogueWaveGrowth" type="string"/>
+        <var name="angelRecoveryPercent" type="int"/>
+        <var name="talents" type="array,Talent"/>
+        <var name="talentRanks" type="array,TalentRank"/>
+        <var name="relics" type="array,Relic"/>
+        <var name="activity" type="array,ActivityReward"/>
+        <var name="talentMilestones" type="array,TalentMilestone"/>
+        <var name="events" type="array,EventType"/>
+        <var name="resources" type="array,EventResource"/>
+        <var name="monsters" type="array,Monster"/>
+        <var name="members" type="array,Member"/>
+        <var name="builds" type="array,Skill"/>
+        <var name="skillRefreshWeights" type="array,int"/>
+        <var name="drops" type="array,Drop"/>
+        <var name="items" type="array,Item"/>
+        <var name="pets" type="array,Pet"/>
+        <var name="stats" type="array,Stat"/>
+        <var name="experience" type="array,Experience"/>
+        <var name="upgrades" type="array,Upgrade"/>
+        <var name="gear" type="array,Gear"/>
+        <var name="campCatalog" type="CampCatalog"/>
+    </bean>
+
+    <bean name="Gear">
+        <var name="id" type="int"/>
+        <var name="name" type="string"/>
+        <var name="attributes" type="string"/>
+    </bean>
+
+    <bean name="Item">
+        <var name="id" type="int"/>
+        <var name="name" type="string"/>
+    </bean>
+
+    <bean name="JourneyEventModels">
+        <var name="columns" type="int"/>
+        <var name="rows" type="int"/>
+        <var name="bindings" type="array,JourneyModelBinding"/>
+        <var name="models" type="array,JourneyModel"/>
+        <var name="seaMapIds" type="array,int"/>
+    </bean>
+
+    <bean name="JourneyModel">
+        <var name="id" type="int"/>
+        <var name="cell" type="int"/>
+        <var name="sourceModelId" type="int"/>
+        <var name="art" type="string"/>
+        <var name="landOffset" type="float"/>
+        <var name="seaOffset" type="float"/>
+        <var name="landOffsetX" type="float"/>
+        <var name="seaOffsetX" type="float"/>
+        <var name="worldBounds" type="JourneyModelBounds?"/>
+        <var name="artBounds" type="JourneyModelBounds?"/>
+        <var name="biome" type="string"/>
+    </bean>
+
+    <bean name="JourneyModelBinding">
+        <var name="resourceId" type="int"/>
+        <var name="modelId" type="int"/>
+    </bean>
+
+    <bean name="JourneyModelBounds">
+        <var name="x" type="float"/>
+        <var name="y" type="float"/>
+        <var name="width" type="float"/>
+        <var name="height" type="float"/>
+    </bean>
+
+    <bean name="LandScenery">
+        <var name="id" type="int"/>
+        <var name="playerY" type="float"/>
+        <var name="skyY" type="float"/>
+        <var name="skyPivot" type="float"/>
+        <var name="farY" type="float"/>
+        <var name="middleY" type="float"/>
+        <var name="groundY" type="float"/>
+        <var name="secondGroundY" type="float"/>
+        <var name="cloudY" type="float"/>
+        <var name="cloudPivot" type="float"/>
+        <var name="secondGround" type="array,int"/>
+        <var name="ridgeY" type="float?"/>
+        <var name="roadsideY" type="float?"/>
+        <var name="foregroundY" type="float?"/>
+        <var name="snowDecorations" type="bool?"/>
+    </bean>
+
+    <bean name="Member">
+        <var name="id" type="int"/>
+        <var name="modelId" type="int"/>
+        <var name="roleType" type="int"/>
+        <var name="name" type="string"/>
+        <var name="attributes" type="string"/>
+        <var name="dropExp" type="array,int"/>
+        <var name="modelScale" type="float?"/>
+        <var name="meleeOffset" type="float"/>
+        <var name="rangedAttack" type="bool"/>
+    </bean>
+
+    <bean name="Monster">
+        <var name="id" type="int"/>
+        <var name="group" type="int"/>
+        <var name="battleType" type="int"/>
+        <var name="difficult" type="int"/>
+        <var name="enterBattleMode" type="int"/>
+        <var name="baseSpeed" type="float"/>
+        <var name="members" type="array,int"/>
+        <var name="slots" type="array,int"/>
+    </bean>
+
+    <bean name="OfflineJourneyStops">
+        <var name="minimumChapterDays" type="int"/>
+        <var name="firstDay" type="int"/>
+        <var name="lastDayPercent" type="int"/>
+        <var name="fishingMaps" type="array,int"/>
+    </bean>
+
+    <bean name="Pet">
+        <var name="id" type="int"/>
+        <var name="memberId" type="int"/>
+        <var name="name" type="string"/>
+    </bean>
+
+    <bean name="QueueBand">
+        <var name="first" type="int"/>
+        <var name="last" type="int"/>
+        <var name="entries" type="array,QueueEntry"/>
+    </bean>
+
+    <bean name="QueueEntry">
+        <var name="id" type="int"/>
+        <var name="count" type="int"/>
+    </bean>
+
+    <bean name="Range">
+        <var name="min" type="int"/>
+        <var name="max" type="int"/>
+    </bean>
+
+    <bean name="RecordedOpening">
+        <var name="chapter" type="int"/>
+        <var name="wheelDay" type="int"/>
+        <var name="wheelEvent" type="int"/>
+        <var name="wheelResource" type="int"/>
+        <var name="wheelReward" type="int"/>
+        <var name="battleDay" type="int"/>
+        <var name="battleEvent" type="int"/>
+    </bean>
+
+    <bean name="Relic">
+        <var name="id" type="int"/>
+        <var name="kind" type="int"/>
+        <var name="token" type="int"/>
+        <var name="name" type="string"/>
+        <var name="attributes" type="string"/>
+    </bean>
+
+    <bean name="Reward">
+        <var name="id" type="int"/>
+        <var name="count" type="int"/>
+        <var name="rate" type="int?"/>
+    </bean>
+
+    <bean name="Skill">
+        <var name="id" type="int"/>
+        <var name="groupId" type="int"/>
+        <var name="level" type="int"/>
+        <var name="quality" type="int"/>
+        <var name="weight" type="int"/>
+        <var name="unlockChapter" type="int"/>
+        <var name="skillId" type="int"/>
+        <var name="recoverHp" type="int"/>
+        <var name="initShield" type="int"/>
+        <var name="kind" type="int"/>
+        <var name="heroSource" type="int"/>
+        <var name="iconAtlasId" type="int"/>
+        <var name="badgeAtlasId" type="int"/>
+        <var name="demonCost" type="int"/>
+        <var name="source" type="array,int"/>
+        <var name="compose" type="array,int"/>
+        <var name="deleteGroup" type="array,int"/>
+        <var name="outsideSource" type="array,int"/>
+        <var name="name" type="string"/>
+        <var name="attributes" type="string"/>
+        <var name="skillAttributes" type="string"/>
+        <var name="description" type="string"/>
+        <var name="upgradeDescription" type="string"/>
+        <var name="fullDescription" type="string"/>
+        <var name="needGroup" type="string"/>
+        <var name="icon" type="string"/>
+        <var name="badge" type="string"/>
+    </bean>
+
+    <bean name="StageGate">
+        <var name="chapter" type="int"/>
+        <var name="stage" type="int"/>
+    </bean>
+
+    <bean name="Stat">
+        <var name="id" type="int"/>
+        <var name="weight" type="int"/>
+        <var name="attributes" type="string"/>
+    </bean>
+
+    <bean name="Talent">
+        <var name="id" type="int"/>
+        <var name="levels" type="int"/>
+        <var name="cost" type="int"/>
+        <var name="experience" type="int"/>
+        <var name="type" type="int"/>
+        <var name="attributes" type="string"/>
+        <var name="completion" type="string"/>
+        <var name="name" type="string"/>
+        <var name="description" type="string"/>
+    </bean>
+
+    <bean name="TalentMilestone">
+        <var name="level" type="int"/>
+        <var name="kind" type="int"/>
+        <var name="evolution" type="int"/>
+        <var name="reward" type="string"/>
+        <var name="icon" type="string"/>
+        <var name="name" type="string"/>
+        <var name="description" type="string"/>
+    </bean>
+
+    <bean name="TalentRank">
+        <var name="first" type="int"/>
+        <var name="last" type="int"/>
+        <var name="name" type="string"/>
+    </bean>
+
+    <bean name="TowerChest">
+        <var name="tower" type="int"/>
+        <var name="floors" type="int"/>
+        <var name="name" type="string"/>
+        <var name="reward" type="Reward"/>
+    </bean>
+
+    <bean name="Upgrade">
+        <var name="id" type="int"/>
+        <var name="group" type="int"/>
+        <var name="attackUpgrade" type="int"/>
+        <var name="hpUpgrade" type="int"/>
+        <var name="attr" type="string"/>
+    </bean>
+
+    <bean name="WheelDefinition">
+        <var name="id" type="int"/>
+        <var name="offsetAngle" type="float"/>
+        <var name="rewards" type="array,WheelReward"/>
+    </bean>
+
+    <bean name="WheelReward">
+        <var name="id" type="int"/>
+        <var name="weight" type="int"/>
+        <var name="showWeight" type="int"/>
+        <var name="kind" type="int"/>
+        <var name="value" type="int"/>
+        <var name="color" type="int"/>
+        <var name="target" type="string"/>
+        <var name="label" type="string"/>
+        <var name="result" type="string"/>
+        <var name="icon" type="string"/>
+        <var name="textColor" type="string"/>
+        <var name="textStyle" type="int"/>
+    </bean>
+
+    <bean name="ChallengeOptionArray">
+        <var name="values" type="array,ChallengeOption"/>
+    </bean>
+
+    <bean name="RewardArray">
+        <var name="values" type="array,Reward"/>
+    </bean>
+
+    <bean name="IntArray">
+        <var name="values" type="array,int"/>
+    </bean>
+
+    <bean name="LandSceneryCatalog">
+        <var name="maps" type="array,LandScenery"/>
+    </bean>
+
+    <table name="AdventureRules" value="GameData" mode="one" input="GameData.json"/>
+    <table name="OfflineStops" value="OfflineJourneyStops" mode="one" input="OfflineJourneyStops.json"/>
+    <table name="EventModels" value="JourneyEventModels" mode="one" input="JourneyEventModels.json"/>
+    <table name="LandProfiles" value="LandSceneryCatalog" mode="one" input="LandScenery.json"/>
+</module>

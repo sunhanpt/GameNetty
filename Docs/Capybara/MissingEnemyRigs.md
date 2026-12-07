@@ -57,4 +57,4 @@
 | `266601` | 配置未命名 | `309216` | 怪物编队、赛季副本 |
 | `266701` | 配置未命名 | `309316` | 怪物编队、赛季副本 |
 
-核对依据为 `Unity/Assets/HotUpdate/Config/GameData.json`、目标工程资源目录和源工程 `D:/REA/CapybaraGo-Unity/Assets/Resources`。
+核对依据为冒险规则表、目标工程资源目录和源工程 `D:/REA/CapybaraGo-Unity/Assets/Resources`。规则表现在位于 `Config/Excel/AdventureConfig/GameData.json`。

@@ -7,6 +7,17 @@ namespace CapybaraRebuild
 {
     public sealed partial class Adventure
     {
+        private int GearSlot(int id)
+        {
+            int slot = 1;
+            foreach (int gearId in data.gear.Keys)
+            {
+                if (gearId == id) return slot;
+                slot++;
+            }
+            return 0;
+        }
+
         private Dictionary<int,EquipmentItem> equipmentCatalog;
         private static readonly int[] EquipmentSlotTypes={1,2,3,3,4,4};
         internal CampCatalog CampStock=>data.campCatalog;
@@ -40,7 +51,7 @@ namespace CapybaraRebuild
 
         private void AddLegacyEquipment(int id)
         {
-            int type=Equipment(id)?.type??Array.FindIndex(data.gear,gear=>gear.id==id)+1;
+            int type=Equipment(id)?.type??GearSlot(id);
             int slot=Array.IndexOf(EquipmentSlotTypes,type);
             if(slot<0) return;
             if(ItemCount(id)==0) AddReward(Profile.inventory,new Reward{id=id,count=1});

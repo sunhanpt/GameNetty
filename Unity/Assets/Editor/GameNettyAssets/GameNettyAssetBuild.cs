@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using CapybaraRebuild;
@@ -70,14 +71,14 @@ namespace GameNetty.Editor
             return result.OutputPackageDirectory;
         }
 
-        internal static string CheckPackage(string directory, BuildTarget target)
+        internal static string CheckPackage(string directory, BuildTarget target, bool local = false)
         {
-            string version = File.ReadAllText(Path.Combine(directory, $"{GameAssets.PackageName}.version")).Trim();
-            ValidateVersion(version);
-            string manifest = Path.Combine(directory, $"{GameAssets.PackageName}_{version}");
+            string manifest = GetManifestPath(directory, out string version);
+            byte[] manifestBytes = ReadVerifiedManifest(manifest);
+            if (local)
+                CheckLocalAssets(manifestBytes);
+
             var report = BuildReport.Deserialize(File.ReadAllText(manifest + ".report"));
-            if (!ManifestTools.VerifyManifestData(File.ReadAllBytes(manifest + ".bytes"), File.ReadAllText(manifest + ".hash").Trim()))
-                throw new InvalidDataException($"资源清单哈希不匹配。{manifest}");
             if (report?.Summary == null || report.Summary.BuildPackageName != GameAssets.PackageName ||
                 report.Summary.BuildPackageVersion != version || report.Summary.BuildTarget != target ||
                 report.BundleInfos == null || report.BundleInfos.Count == 0 ||
@@ -99,6 +100,35 @@ namespace GameNetty.Editor
 
             Debug.Log($"YooAsset {target} {version} 通过 {report.BundleInfos.Count} 个 Bundle 的校验。");
             return version;
+        }
+
+        internal static void CheckLocalManifest(string directory) =>
+            CheckLocalAssets(ReadVerifiedManifest(GetManifestPath(directory, out _)));
+
+        private static string GetManifestPath(string directory, out string version)
+        {
+            if (!Directory.Exists(directory))
+                throw new DirectoryNotFoundException($"找不到资源包目录。{directory}");
+            version = File.ReadAllText(Path.Combine(directory, $"{GameAssets.PackageName}.version")).Trim();
+            ValidateVersion(version);
+            return Path.Combine(directory, $"{GameAssets.PackageName}_{version}");
+        }
+
+        private static byte[] ReadVerifiedManifest(string path)
+        {
+            byte[] bytes = File.ReadAllBytes(path + ".bytes");
+            if (!ManifestTools.VerifyManifestData(bytes, File.ReadAllText(path + ".hash").Trim()))
+                throw new InvalidDataException($"资源清单哈希不匹配。{path}");
+            return bytes;
+        }
+
+        private static void CheckLocalAssets(byte[] bytes)
+        {
+            PackageManifest manifest = ManifestTools.DeserializeFromBinary(bytes, null);
+            string[] missing = GameAssets.EditorLocalRequiredLocations
+                .Where(location => string.IsNullOrEmpty(manifest.TryMappingToAssetPath(location))).ToArray();
+            if (missing.Length > 0)
+                throw new InvalidDataException($"本地资源包 {manifest.PackageVersion} 缺少当前客户端所需资源。\n{string.Join("\n", missing)}");
         }
 
         private static void ValidateVersion(string version)

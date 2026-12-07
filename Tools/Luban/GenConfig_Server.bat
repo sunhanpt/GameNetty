@@ -6,6 +6,8 @@ set WORKSPACE=..\..
 set LUBAN_DLL=%WORKSPACE%\Tools\Luban\LubanRelease\Luban.dll
 set CONF_ROOT=%WORKSPACE%\Config\Excel
 
+call "%~dp0GenConfig_Adventure.bat"
+if errorlevel 1 exit /b %ERRORLEVEL%
 
 
 

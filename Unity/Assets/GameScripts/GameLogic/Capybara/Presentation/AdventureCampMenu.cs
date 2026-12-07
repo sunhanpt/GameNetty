@@ -134,7 +134,9 @@ namespace CapybaraRebuild
                 async () =>
                 {
                     await PrepareUiAsync(UiGroup.CampDetails);
-                    if (!challenges)
+                    if (challenges)
+                        await PrepareChallengeConfigAsync(ShowAssetStatus);
+                    else
                         await PrepareAddressesAsync(new[] { "UI/Parts/CampPages", "UI/Parts/CampDialogs", "UI/Widgets/RoundedPanel" });
                 }, ()=>
             {

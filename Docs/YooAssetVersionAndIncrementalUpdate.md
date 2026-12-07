@@ -142,4 +142,4 @@ function Compare-YooAssetManifest($oldPath, $newPath) {
 
 调用时分别传入两版的 `GameNetty_<版本>.json` 路径。输出表示新版新增或变化的内容集合，可作为完整旧版缓存下的资源差异基线。验证微信实际流量时，在同一设备先加载旧版目标入口，发布新版后完整退出并重进相同入口，观察变更 Bundle 和未变更 Bundle 的公网传输。当前工作区可用于举例的真实微信构建只有上述一版，两版差异和真机缓存表现待后续构建后验证。
 
-发布玩法规则时，同时关注 [服务端内嵌规则](../Server/CapybaraRules/CapybaraRules.csproj)。`GameData.json`、`OfflineJourneyStops.json`、`JourneyEventModels.json` 的变更需要客户端资源包和服务端使用同一份规则数据。
+发布玩法规则时，先用 [GenConfig_Adventure.bat](../Tools/Luban/GenConfig_Adventure.bat) 生成 Luban 规则。客户端资源包和 [服务端内嵌规则](../Server/CapybaraRules/CapybaraRules.csproj) 使用同一份二进制数据。

@@ -86,19 +86,18 @@ namespace CapybaraRebuild
     {
         internal const string JournalAttributePrefix = "获得属性加成 · ";
         private readonly GameData data;
-        private readonly Dictionary<int,EventType> types;
-        private readonly Dictionary<int,EventResource> resources;
-        private readonly Dictionary<int,Member> members;
-        private readonly Dictionary<int,Skill> skills;
+        private AdventureRows<EventType> types => data.events;
+        private AdventureRows<EventResource> resources => data.resources;
+        private AdventureRows<Member> members => data.members;
+        private AdventureRows<Skill> skills => data.builds;
         private readonly Action<Save> persist;
         private readonly Func<DateTime> localDate;
-        private readonly Dictionary<(int mode,int id),Challenge> challenges;
-        private readonly ILookup<int,Monster> formationGroups;
+        private AdventureRows<Challenge> challenges => data.challenges;
         public Save Save { get; }
         public Run Run => Save.run;
         public Profile Profile => Save.profile;
         public Chapter Chapter => Run == null ? null : Run.dailyLoop ? data.dailyRoute[Run.dailySegment] :
-            data.chapters.FirstOrDefault(row => row.id == Run.chapter);
+            data.chapters.ById(Run.chapter);
         public Phase Phase => Run?.phase ?? Phase.Camp;
         public bool CampShopUnlocked => Profile.highest>1 || Profile.bestDay>=39;
         public bool CampTalentUnlocked => Profile.highest>1 || Profile.bestDay>=1;
@@ -106,7 +105,8 @@ namespace CapybaraRebuild
         public bool DamageStatisticsUnlocked => Profile.damageStatisticsUnlocked;
         public bool HasCampChests => Profile.inventory.Any(item=>IsCampChest(item.id) && item.count>0);
         public static bool IsCampChest(int id) => id>=71 && id<=75;
-        public Challenge ActiveChallenge => Run!=null && challenges.TryGetValue((Run.challengeMode,Run.challengeId),out var value) ? value : null;
+        public Challenge ActiveChallenge => Run!=null && Run.challengeMode!=0 &&
+            challenges.TryGetValue((Run.challengeMode,Run.challengeId),out var value) ? value : null;
         internal bool UsesJourneyMovement => Run!=null && !Run.sweep && Run.challengeMode is 0 or 3 or 4 or 6 or 8;
         internal bool IsBattlePrompt => Phase==Phase.Event && Run.eventKind is >=3 and <=5 && !HasWheel;
         public int StageCount => Run.dailyLoop ? Math.Max(ActiveChallenge.rewardStage.Last(),Run.dailySegmentStart+Chapter.totalStage) :
@@ -132,15 +132,13 @@ namespace CapybaraRebuild
             this.persist = persist;
             this.localDate=localDate ?? (()=>DateTime.Today);
             Save = save != null && save.version == 1 && save.profile != null ? save : new Save();
-            Profile.highest=Math.Max(Profile.highest,data.chapters.Min(chapter=>chapter.id));
-            challenges=(data.challenges ?? Array.Empty<Challenge>()).ToDictionary(c=>(c.mode,c.id));
-            formationGroups=data.monsters.ToLookup(row=>row.group);
+            Profile.highest=Math.Max(Profile.highest,data.chapters.Keys.Min());
             Profile.challenges ??= new List<ChallengeProgress>();
             var hardProgress=Progress(3,0);
             if(hardProgress!=null && !hardProgress.hasClearIds)
             {
-                hardProgress.clearedLevels=challenges.Values.Where(c=>c.mode==3 && c.legacyAvailable)
-                    .OrderBy(c=>c.level).Take(hardProgress.wins).Select(c=>c.id).ToList();
+                hardProgress.clearedLevels=data.challengeHeaders.Where(c=>c.Mode==3 && c.LegacyAvailable)
+                    .OrderBy(c=>c.Level).Take(hardProgress.wins).Select(c=>c.Id).ToList();
                 hardProgress.hasClearIds=true;
             }
             Profile.chapterProgress ??= new List<ChapterProgress>();
@@ -178,10 +176,6 @@ namespace CapybaraRebuild
                     }
                 }
             }
-            types = data.events.GroupBy(r=>r.id).ToDictionary(g=>g.Key,g=>g.First());
-            resources = data.resources.GroupBy(r=>r.id).ToDictionary(g=>g.Key,g=>g.First());
-            members = data.members.GroupBy(r=>r.id).ToDictionary(g=>g.Key,g=>g.First());
-            skills = data.builds.GroupBy(r=>r.id).ToDictionary(g=>g.Key,g=>g.First());
             InitializeEquipment();
             if(Run != null && ActiveChallenge == null && !Run.sweep && Run.eventQueue?.Length != Chapter.totalStage)
             {
@@ -204,21 +198,29 @@ namespace CapybaraRebuild
             }
         }
 
-        public IEnumerable<Chapter> Available => data.chapters.Where(row => row.id <= Profile.highest);
-        internal Chapter CampChapter => Available.FirstOrDefault(row=>row.id==Profile.campChapter) ?? Available.LastOrDefault();
+        public IEnumerable<Chapter> Available => data.chapters.WhereKey(id => id <= Profile.highest);
+        internal Chapter CampChapter
+        {
+            get
+            {
+                if (Profile.campChapter <= Profile.highest && data.chapters.ById(Profile.campChapter) is Chapter selected)
+                    return selected;
+                return data.chapters.ById(data.chapters.Keys.Last(id => id <= Profile.highest));
+            }
+        }
         internal bool CanStartChapter(Chapter chapter) => Run==null && chapter!=null &&
             chapter.id<=Profile.highest && Profile.stamina>=chapter.stamina;
 
         internal bool SelectCampChapter(int chapterId)
         {
-            if(Run!=null || !Available.Any(chapter=>chapter.id==chapterId)) return false;
+            if(Run!=null || chapterId>Profile.highest || !data.chapters.ContainsKey(chapterId)) return false;
             if(Profile.campChapter==chapterId) return true;
             Profile.campChapter=chapterId;
             Commit();
             return true;
         }
 
-        public Skill FindSkill(int id) => skills[id];
+        public Skill FindSkill(int id) => skills.GetById(id);
         internal string BattleSkillName(int id) => skills.TryGetValue(id,out var skill)?skill.name:null;
         internal int ChapterBestStage(Chapter chapter) => Profile.cleared.Contains(chapter.id)?chapter.totalStage:
             Profile.chapterProgress.FirstOrDefault(row=>row.chapter==chapter.id)?.stage??
@@ -228,9 +230,9 @@ namespace CapybaraRebuild
             int index=Array.IndexOf(chapter.rewardStage,stage);
             if(index<0 || index>=chapter.dropID.Length) return Array.Empty<Reward>();
             int dropId=chapter.dropID[index];
-            return data.drops.FirstOrDefault(drop=>drop.id==dropId)?.rewards??Array.Empty<Reward>();
+            return data.drops.ById(dropId)?.rewards??Array.Empty<Reward>();
         }
-        internal int SkillGroupMaxLevel(int groupId) => data.builds.Where(s=>s.groupId==groupId).Max(s=>s.level);
+        internal int SkillGroupMaxLevel(int groupId) => data.builds.InGroup(groupId).Max(s=>s.level);
         public int NextExperience => data.experience.FirstOrDefault(r=>r.groupId==101 && r.lv==Run.level)?.expToNext ?? 100;
         public string ResourcePath => Run != null && resources.TryGetValue(Run.resourceId, out var resource) ? resource.path : "";
 
@@ -239,7 +241,7 @@ namespace CapybaraRebuild
             get
             {
                 int id = ActiveChallenge is Challenge c && c.mapId>0 ? c.mapId : (Chapter ?? CampChapter)?.mapId ?? 2008;
-                return (data.maps ?? Array.Empty<ChapterMap>()).FirstOrDefault(map => map.id == id);
+                return data.maps.ById(id);
             }
         }
 
@@ -262,7 +264,7 @@ namespace CapybaraRebuild
                 var wave=challenge.waves[Run.stage-1];
                 return index<wave.members.Length && members.TryGetValue(wave.members[index],out member)?member:null;
             }
-            var formation=data.monsters.FirstOrDefault(row=>row.id==Run.monsterId);
+            var formation=data.monsters.ById(Run.monsterId);
             if(formation!=null && formation.members.Length==Run.enemies.Count)
             {
                 int memberIndex=enemy.slot>0 && formation.slots!=null?Array.IndexOf(formation.slots,enemy.slot):index;
@@ -308,13 +310,13 @@ namespace CapybaraRebuild
 
         internal IEnumerable<(int id, string name)> GmLevels(int mode) =>
             mode == 0 ? data.chapters.Select(chapter => (chapter.id, chapter.name)) :
-                challenges.Values.Where(challenge => challenge.mode == mode).Select(challenge => (challenge.id, challenge.name));
+                data.challengeHeaders.Where(challenge => challenge.Mode == mode).Select(challenge => (challenge.Id, challenge.Name));
 
         // The caller retains this Adventure and uses the returned instance only for the test run.
 #if !CAPYBARA_SERVER && (UNITY_EDITOR || DEVELOPMENT_BUILD)
         internal Adventure CreateGmRun(int mode, int id, int seed)
         {
-            var chapter = mode == 0 ? data.chapters.FirstOrDefault(row => row.id == id) : null;
+            var chapter = mode == 0 ? data.chapters.ById(id) : null;
             challenges.TryGetValue((mode, id), out var challenge);
             if (chapter == null && challenge == null) return null;
 
@@ -351,7 +353,7 @@ namespace CapybaraRebuild
         }
 
         public int ActivityPoints => Profile.activityDate==DayKey ? Profile.activityPoints : 0;
-        public IEnumerable<ActivityReward> ActivityRewards => data.activity ?? Array.Empty<ActivityReward>();
+        public IEnumerable<ActivityReward> ActivityRewards => data.activity;
         public bool ActivityClaimed(ActivityReward reward) => Profile.activityDate==DayKey && Profile.activityClaimed.Contains(reward.id);
         public bool CanClaimActivity(ActivityReward reward) => Run==null && ActivityPoints>=reward.threshold && !ActivityClaimed(reward);
         public bool ClaimActivity(int id)
@@ -385,22 +387,26 @@ namespace CapybaraRebuild
 
         private string DayKey => localDate().ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
 
-        public IEnumerable<Challenge> ChallengeChoices(int mode)
+        public IEnumerable<Challenge> ChallengeChoices(int mode) =>
+            ChallengeChoiceIds(mode).Select(id => challenges.GetByGroupAndId(mode, id));
+
+        private IEnumerable<int> ChallengeChoiceIds(int mode)
         {
             if(mode==3)
             {
                 var cleared=Progress(mode,0)?.clearedLevels;
-                return challenges.Values.Where(c=>c.mode==mode && cleared?.Contains(c.id)!=true).OrderBy(c=>c.level).Take(1);
+                return data.challengeHeaders.Where(c=>c.Mode==mode && cleared?.Contains(c.Id)!=true)
+                    .OrderBy(c=>c.Level).Take(1).Select(c=>c.Id);
             }
             if(mode==6)
             {
-                var daily=challenges.Values.Where(c=>c.mode==6).OrderBy(c=>c.id).ToArray();
-                if(daily.Length==0 || Profile.lastDailyClaim==DayKey) return Array.Empty<Challenge>();
-                return new[]{daily[(int)(localDate().Date.Ticks/TimeSpan.TicksPerDay%daily.Length)]};
+                var daily=data.challengeHeaders.Where(c=>c.Mode==mode).OrderBy(c=>c.Id).ToArray();
+                if(daily.Length==0 || Profile.lastDailyClaim==DayKey) return Array.Empty<int>();
+                return new[]{daily[(int)(localDate().Date.Ticks/TimeSpan.TicksPerDay%daily.Length)].Id};
             }
-            return challenges.Values.Where(c=>c.mode==mode).GroupBy(c=>c.track).OrderBy(g=>g.Key)
-                .Select(g=>g.OrderBy(c=>c.level).ThenBy(c=>c.id).Skip(Progress(mode,g.Key)?.wins ?? 0).FirstOrDefault())
-                .Where(c=>c!=null);
+            return data.challengeHeaders.Where(c=>c.Mode==mode).GroupBy(c=>c.Track).OrderBy(g=>g.Key)
+                .SelectMany(g=>g.OrderBy(c=>c.Level).ThenBy(c=>c.Id).Skip(Progress(mode,g.Key)?.wins ?? 0).Take(1))
+                .Select(c=>c.Id);
         }
 
         private ChallengeProgress Progress(int mode,int track) =>
@@ -428,7 +434,7 @@ namespace CapybaraRebuild
         public bool CanStartChallenge(Challenge challenge) => Run==null && challenge!=null &&
             Profile.highest>=challenge.unlock && Profile.stamina>=challenge.fee &&
             (challenge.ticketId==0 || RemainingDungeonTickets(challenge)>0) &&
-            ChallengeChoices(challenge.mode).Any(c=>c.id==challenge.id);
+            ChallengeChoiceIds(challenge.mode).Contains(challenge.id);
 
         public bool StartChallenge(int mode,int id,int seed)
         {
@@ -495,7 +501,7 @@ namespace CapybaraRebuild
             Monster formation=null;
             if(wave.groups?.Length>0)
             {
-                var pool=formationGroups[wave.groups[random.Next(wave.groups.Length)]].ToArray();
+                var pool=data.monsters.InGroup(wave.groups[random.Next(wave.groups.Length)]).ToArray();
                 formation=pool[random.Next(pool.Length)];
                 Run.monsterId=formation.id;
                 Run.eventKind=2+formation.battleType;
@@ -534,7 +540,7 @@ namespace CapybaraRebuild
                 int[] rates=null;
                 if((challenge.mode==3 || (challenge.mode==2 && formation!=null)) && member.roleType is >=3 and <=5)
                 {
-                    int count=ids.Count(other=>members[other].roleType==member.roleType);
+                    int count=ids.Count(other=>members.GetById(other).roleType==member.roleType);
                     var scale=data.enemyNumberAttributes.First(row=>row.count==count);
                     rates=member.roleType==3?scale.normalAttr:member.roleType==4?scale.eliteAttr:scale.bossAttr;
                 }
@@ -562,7 +568,7 @@ namespace CapybaraRebuild
 
         public bool Sweep(int chapterId,int seed)
         {
-            var chapter=data.chapters.FirstOrDefault(c=>c.id==chapterId);
+            var chapter=data.chapters.ById(chapterId);
             if(!CanSweep(chapter)) return false;
             var random=new SeededRandom(seed,chapterId,73);
             int gold=0;
@@ -585,7 +591,7 @@ namespace CapybaraRebuild
             return true;
         }
 
-        public IEnumerable<Relic> Relics => (data.relics ?? Array.Empty<Relic>()).OrderBy(x=>x.kind).ThenBy(x=>x.id);
+        public IEnumerable<Relic> Relics => data.relics.OrderBy(x=>x.kind).ThenBy(x=>x.id);
         public bool IsEquipped(Relic relic) => (relic.kind==1 ? Profile.mountId : Profile.artifactId)==relic.id;
         public bool Owns(Relic relic) => Profile.ownedRelics.Contains(relic.token);
         public int ItemCount(int id) => Profile.inventory.FirstOrDefault(r=>r.id==id)?.count ?? 0;
@@ -634,7 +640,7 @@ namespace CapybaraRebuild
         }
 
         public IReadOnlyList<Pet> Pets => data.pets;
-        public Pet ActivePet => data.pets.FirstOrDefault(p=>p.id==Profile.petId);
+        public Pet ActivePet => data.pets.ById(Profile.petId);
         public const int PetRecruitPrice=350;
         public int PetDamage
         {
@@ -650,7 +656,7 @@ namespace CapybaraRebuild
 
         public bool EquipPet(int id)
         {
-            if(Run!=null || !Profile.cleared.Contains(1) || Profile.petId==id || !data.pets.Any(p=>p.id==id)) return false;
+            if(Run!=null || !Profile.cleared.Contains(1) || Profile.petId==id || !data.pets.ContainsKey(id)) return false;
             if(Profile.petId==0)
             {
                 if(Profile.gold<PetRecruitPrice) return false;
@@ -707,8 +713,8 @@ namespace CapybaraRebuild
             foreach (var bonus in Run.eventAttributes) result.Add(bonus);
             foreach (var id in Run.skills)
             {
-                result.Add(skills[id].attributes);
-                result.Add(skills[id].skillAttributes);
+                result.Add(skills.GetById(id).attributes);
+                result.Add(skills.GetById(id).skillAttributes);
             }
             return result;
         }
@@ -749,7 +755,7 @@ namespace CapybaraRebuild
             else
             {
                 var candidates = row?.resources.Where(id => resources.TryGetValue(id,out var res) &&
-                    (Run.legacyQueue || res.weight > 0)).Select(id=>resources[id]).ToArray() ?? Array.Empty<EventResource>();
+                    (Run.legacyQueue || res.weight > 0)).Select(id=>resources.GetById(id)).ToArray() ?? Array.Empty<EventResource>();
                 Run.resourceId = random.Weighted(candidates,r=>r.weight)?.id ?? 0;
                 if(Run.replayOpening && Run.stage == data.recordedOpening.wheelDay)
                     Run.resourceId = data.recordedOpening.wheelResource;
@@ -1086,7 +1092,7 @@ namespace CapybaraRebuild
                     };
                 if(kind==2)
                 {
-                    var stat=data.stats.FirstOrDefault(s=>s.id==Run.stat);
+                    var stat=data.stats.ById(Run.stat);
                     if(stat!=null)
                     {
                         int previous=Player().Stat("HPMax");
@@ -1111,7 +1117,7 @@ namespace CapybaraRebuild
                 && (source==108 || BattleSkills.ContainsKey(s.skillId) || Useful(s.attributes) || Useful(s.skillAttributes))
                 && !Run.skills.Contains(s.id)
                 && MeetsRequirements(s)
-                && (s.level<=1 ? !Run.skills.Any(id=>skills[id].groupId==s.groupId) : Run.skills.Any(id=>skills[id].groupId==s.groupId && skills[id].level==s.level-1)))
+                && (s.level<=1 ? !Run.skills.Any(id=>skills.GetById(id).groupId==s.groupId) : Run.skills.Any(id=>skills.GetById(id).groupId==s.groupId && skills.GetById(id).level==s.level-1)))
                 .OrderBy(s=>s.id);
 
         private bool StartChallengeOffer(int id,SkillOfferOrigin origin)
@@ -1233,7 +1239,7 @@ namespace CapybaraRebuild
         private bool MeetsRequirements(Skill skill)
         {
             if (skill.compose != null && skill.compose.Length>0) return false;
-            var owned=new HashSet<int>(Run.skills.Select(id=>skills[id].groupId));
+            var owned=new HashSet<int>(Run.skills.Select(id=>skills.GetById(id).groupId));
             if (string.IsNullOrWhiteSpace(skill.needGroup)) return true;
             return skill.needGroup.Split('|').Any(option=>option.Split('&').All(id=>int.TryParse(id,out int group) && owned.Contains(group)));
         }
@@ -1253,10 +1259,10 @@ namespace CapybaraRebuild
             if (Phase != Phase.Skill || !Run.choices.Contains(id)) return;
             if(Run.challengeOptionType==3 && !Run.challengeBoxOpened) return;
             bool atStart=CurrentSkillOffer==SkillOfferOrigin.Begin;
-            LearnSkill(skills[id]);
+            LearnSkill(skills.GetById(id));
             if(Run.challengeOptionType==2)
             {
-                int cost=skills[id].demonCost;
+                int cost=skills.GetById(id).demonCost;
                 Run.eventAttributes.Add("HPMax%=-"+cost);
                 Run.hp=Math.Max(1,Math.Min(Run.hp,Player().Stat("HPMax")));
                 Record($"与恶魔交易，生命上限减少 {cost}%。");
@@ -1317,7 +1323,7 @@ namespace CapybaraRebuild
         private void LearnSkill(Skill skill)
         {
             int previous = Player().Stat("HPMax");
-            Run.skills.RemoveAll(current=>skills[current].groupId==skill.groupId || (skill.deleteGroup?.Contains(skills[current].groupId) ?? false));
+            Run.skills.RemoveAll(current=>skills.GetById(current).groupId==skill.groupId || (skill.deleteGroup?.Contains(skills.GetById(current).groupId) ?? false));
             Run.skills.Add(skill.id);
             int next = Player().Stat("HPMax");
             Run.hp = Math.Clamp(Run.hp + Math.Max(0,next-previous) + next*Math.Max(0,skill.recoverHp)/100,1,next);
@@ -1352,7 +1358,7 @@ namespace CapybaraRebuild
                 {
                     int waveSeed=resource.multiWave?random.NextInt():seed;
                     if(group<=0) continue;
-                    var candidates=data.monsters.Where(row=>row.group==group && row.difficult==difficulty &&
+                    var candidates=data.monsters.InGroup(group).Where(row=>row.difficult==difficulty &&
                         FormationMembers(row).Any()).ToArray();
                     if(candidates.Length>0) waves.Add(candidates[new OriginalRandom(waveSeed).Range(0,candidates.Length)]);
                 }
@@ -1372,10 +1378,10 @@ namespace CapybaraRebuild
         private Monster ChooseChapterFormation(int kind,int difficulty,int seed)
         {
             var groups=Chapter.monsterGroup;
-            var pool=data.monsters.Where(row=>groups.Contains(row.group) && row.battleType==kind &&
+            var pool=data.monsters.WhereGroup(group=>groups.Contains(group)).Where(row=>row.battleType==kind &&
                 FormationMembers(row).Any()).ToArray();
             if(pool.Length==0 && Run.dailyLoop)
-                pool=data.monsters.Where(row=>data.dailyRoute[0].monsterGroup.Contains(row.group) &&
+                pool=data.monsters.WhereGroup(group=>data.dailyRoute[0].monsterGroup.Contains(group)).Where(row=>
                     row.battleType==kind && FormationMembers(row).Any()).ToArray();
             if(pool.Length==0) throw new InvalidOperationException($"Chapter {Run.chapter} has no formations of battle type {kind}.");
             if(kind!=3)
@@ -1402,7 +1408,7 @@ namespace CapybaraRebuild
             foreach(var wave in waves)
                 foreach(int id in FormationMembers(wave))
                 {
-                    var range=members[id].dropExp;
+                    var range=members.GetById(id).dropExp;
                     if(range==null || range.Length==0) continue;
                     int roll=random.Range(range[0],range[range.Length>1?1:0]+1);
                     experience+=(int)(roll*rate);
@@ -1518,7 +1524,7 @@ namespace CapybaraRebuild
         private void ResetBattleBonuses()
         {
             Run.recharge=0;
-            Run.shield=Run.skills.Sum(id=>Math.Max(0,skills[id].initShield))*Player().Stat("HPMax")/100;
+            Run.shield=Run.skills.Sum(id=>Math.Max(0,skills.GetById(id).initShield))*Player().Stat("HPMax")/100;
         }
 
         private void IncreaseRecharge(int amount)
@@ -1531,7 +1537,7 @@ namespace CapybaraRebuild
             int damage=0;
             foreach(int buildId in Run.skills)
             {
-                var skill=skills[buildId];
+                var skill=skills.GetById(buildId);
                 if(!BattleSkills.TryGetValue(skill.skillId,out var rule) || rule.timing!=timing) continue;
                 int elapsed=Run.round-rule.firstRound;
                 if(elapsed<0 || (rule.cooldown==0?elapsed!=0:elapsed%rule.cooldown!=0) || !Roll(random,rule.chance)) continue;
@@ -1755,7 +1761,7 @@ namespace CapybaraRebuild
                 }
                 else
                 {
-                    var next=data.monsters.First(r=>r.id==Run.pendingWaves[0]);
+                    var next=data.monsters.GetById(Run.pendingWaves[0]);
                     Run.pendingWaves.RemoveAt(0);
                     Run.waveIndex++;
                     LoadWave(next,Run.eventKind-2);
@@ -1847,7 +1853,7 @@ namespace CapybaraRebuild
                     !Run.claimed.Contains(Run.stage))
                 {
                     Run.claimed.Add(Run.stage);
-                    var drop=data.drops.First(row=>row.id==ActiveChallenge.dropID[dailyIndex]);
+                    var drop=data.drops.GetById(ActiveChallenge.dropID[dailyIndex]);
                     var random=new SeededRandom(Run.seed,Run.stage,35);
                     foreach(var reward in drop.rewards)
                         if(random.Next(100)<reward.rate) AddRunReward(reward);
@@ -1928,7 +1934,7 @@ namespace CapybaraRebuild
             Profile.stamina=Math.Min(30,Profile.stamina+Run.refundedStamina);
             if(!won || ActiveChallenge!=null) return;
             if(!Profile.cleared.Contains(Run.chapter)) Profile.cleared.Add(Run.chapter);
-            var next=data.chapters.FirstOrDefault(c=>c.id>Run.chapter);
+            var next=data.chapters.WhereKey(id=>id>Run.chapter).FirstOrDefault();
             if(next!=null && next.id>Profile.highest)
             {
                 if(Profile.campChapter==Run.chapter) Profile.campChapter=next.id;
@@ -1943,7 +1949,7 @@ namespace CapybaraRebuild
             Commit();
         }
 
-        public string ItemName(int id) => data.items.FirstOrDefault(item=>item.id==id)?.name ?? "道具 "+id;
+        public string ItemName(int id) => data.items.ById(id)?.name ?? "道具 "+id;
 
         private static void AddReward(List<Reward> inventory,Reward reward)
         {

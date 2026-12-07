@@ -16,3 +16,7 @@
 - 游戏逻辑遵循工程现有的 ET 约定。Entity 和 Component 保存有生命周期的状态，EntitySystem 实现行为，消息处理器从所属场景进入业务逻辑。跨 Fiber 使用现有消息机制，跨异步边界验证 Entity 引用。
 - 登录负责建立会话，登录成功后独立读取游戏存档。UI 负责交互与展示，游戏命令、规则与存档分别放在所属的游戏层。
 - 游戏层通过现有 ET API 扩展功能，ET 框架保持原样。设计优先考虑职责清晰、简单和便于扩展。
+
+## 配置表
+
+- 使用工程自带的 Luban。冒险源表和类型定义位于 `Config/Excel/AdventureConfig`，通过 `Tools/Luban/GenConfig_Adventure.bat` 更新 C# 读取器和二进制表。
