@@ -35,7 +35,7 @@ namespace CapybaraRebuild
         internal static Task PrepareAssetsAsync(Adventure game, Action<string> report = null) =>
             GameAssets.PrepareAddressesAsync(WorldAddresses(game), report);
 
-        private static List<string> WorldAddresses(Adventure game)
+        internal static List<string> WorldAddresses(Adventure game)
         {
             var addresses = new List<string>();
             ChapterMap chapterMap = game?.Map;

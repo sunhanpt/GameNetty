@@ -75,6 +75,8 @@ namespace CapybaraRebuild
         private static readonly Dictionary<(string, Type), Task> Preloads = new();
         private static readonly Dictionary<UiGroup, Task> UiPreparations = new();
         internal static bool StreamsAssets => preloadBeforeLoading || downloadBeforeLoading;
+        internal static bool SupportsBackgroundDownloads => downloadBeforeLoading || weixinBundleCache;
+        private static bool weixinBundleCache;
 #if UNITY_EDITOR
         public const string EditorLocalPackageKey = "GameNetty.YooAsset.LocalPackageForPlay";
         private static string EditorLocalBundlesKey => $"GameNetty.YooAsset.UseLocalBundles:{Application.dataPath}";
@@ -136,6 +138,7 @@ namespace CapybaraRebuild
             challengeConfigPreparation = null;
             battlePreparation = null;
             downloadBeforeLoading = false;
+            weixinBundleCache = false;
             preloadBeforeLoading = false;
             journeySceneClosed = false;
             spriteAddresses = null;
@@ -202,6 +205,11 @@ namespace CapybaraRebuild
             if (!preloadBeforeLoading && !downloadBeforeLoading)
                 return;
 
+            await PrepareAddressesAsync(UiLocations(group), report);
+        }
+
+        private static IEnumerable<string> UiLocations(UiGroup group)
+        {
             var locations = package.GetAssetInfos("ui").Select(info => info.Address)
                 .Where(address => address.StartsWith("UI/", StringComparison.Ordinal) && GetUiGroup(address) == group);
 
@@ -222,7 +230,21 @@ namespace CapybaraRebuild
                     .Concat(InDirectory("actor", "SpineActors/JourneyVictory/")).Append("Reference/SkillUI/Chrome/LearnedBook"),
                 _ => Array.Empty<string>()
             };
-            await PrepareAddressesAsync(locations.Concat(additional), report);
+            return locations.Concat(additional);
+        }
+
+        internal static ResourceDownloaderOperation CreateCampBackgroundDownload(bool highPriority, Adventure camp)
+        {
+            if (!highPriority)
+                return package.CreateResourceDownloader(downloadingMaxNumber: 1, failedTryAgain: 2);
+
+            var locations = WorldView.WorldAddresses(camp)
+                .Concat(UiLocations(UiGroup.Journey))
+                .Concat(UiLocations(UiGroup.Skills))
+                .Concat(UiLocations(UiGroup.CampDetails))
+                .Concat(UiLocations(UiGroup.CampGear))
+                .Distinct(StringComparer.Ordinal).Where(package.CheckLocationValid).ToArray();
+            return package.CreateBundleDownloader(locations, recursiveDownload: false, downloadingMaxNumber: 2, failedTryAgain: 2);
         }
 
         internal static Task PrepareBattleAsync(Action<string> report = null) =>
@@ -400,6 +422,9 @@ namespace CapybaraRebuild
             var remote = settings.CreateRemoteServices();
 #if UNITY_WEBGL || TUANJIE_WEIXINMINIGAME || MINIGAME_SUBPLATFORM_WEIXIN
             preloadBeforeLoading = true;
+#if MINIGAME_SUBPLATFORM_WEIXIN || TUANJIE_WEIXINMINIGAME
+            weixinBundleCache = remote != null;
+#endif
             return new WebPlayModeParameters
             {
                 BundleLoadingMaxConcurrency = WebLoadConcurrency,
@@ -411,7 +436,11 @@ namespace CapybaraRebuild
                 WebServerFileSystemParameters = FileSystemParameters.CreateDefaultWebServerFileSystemParameters(),
 #endif
                 WebRemoteFileSystemParameters = remote == null ? null :
+#if MINIGAME_SUBPLATFORM_WEIXIN || TUANJIE_WEIXINMINIGAME
+                    GameNetty.Assets.WeixinBundleCache.CreateParameters(remote)
+#else
                     FileSystemParameters.CreateDefaultWebRemoteFileSystemParameters(remote)
+#endif
             };
 #else
             if (remote != null)

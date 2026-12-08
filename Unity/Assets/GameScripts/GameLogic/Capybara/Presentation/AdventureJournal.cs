@@ -543,6 +543,7 @@ namespace CapybaraRebuild
 
         private void OnDestroy()
         {
+            backgroundDownload?.CancelDownload();
             if (journalSweepTexture != null) Destroy(journalSweepTexture);
             if (journalPulseTexture != null) Destroy(journalPulseTexture);
             if (journalAnnouncementTexture != null) Destroy(journalAnnouncementTexture);

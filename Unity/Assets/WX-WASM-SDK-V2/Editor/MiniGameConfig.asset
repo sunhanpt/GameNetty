@@ -22,7 +22,7 @@ MonoBehaviour:
     DST: 
     StreamCDN: 
     bundleHashLength: 32
-    bundlePathIdentifier: StreamingAssets;
+    bundlePathIdentifier: StreamingAssets;.bundle;
     bundleExcludeExtensions: json;
     AssetsUrl: 
     MemorySize: 256

@@ -137,6 +137,41 @@ namespace CapybaraRebuild
             error = null;
             world.Refresh(game);
             Refresh();
+            if (SupportsBackgroundDownloads)
+                StartCoroutine(DownloadCampBundles(camp));
+        }
+
+        private YooAsset.ResourceDownloaderOperation backgroundDownload;
+
+        private IEnumerator DownloadCampBundles(Adventure camp)
+        {
+            yield return null; // Let the interactive camp draw before querying the manifest.
+            foreach (bool highPriority in new[] { true, false })
+            {
+                string tier = highPriority ? "high" : "low";
+                int retryDelay = 5;
+                while (true)
+                {
+                    backgroundDownload = CreateCampBackgroundDownload(highPriority, camp);
+                    Debug.Log($"[BundlePrefetch] {tier}: {backgroundDownload.TotalDownloadCount} bundles, {backgroundDownload.TotalDownloadBytes} bytes");
+                    backgroundDownload.BeginDownload();
+                    // Pause admission only. YooAsset keeps in-flight transfers running, so an
+                    // interactive load can still join a file already being downloaded.
+                    while (!backgroundDownload.IsDone)
+                    {
+                        if (busy || WorldLoadsPending) backgroundDownload.PauseDownload();
+                        else backgroundDownload.ResumeDownload();
+                        yield return null;
+                    }
+                    if (backgroundDownload.Status == YooAsset.EOperationStatus.Succeed) break;
+                    Debug.LogWarning($"[BundlePrefetch] {tier}: {backgroundDownload.Error}; retry in {retryDelay}s");
+                    yield return new WaitForSecondsRealtime(retryDelay);
+                    retryDelay = Math.Min(120, retryDelay * 2);
+                }
+                Debug.Log($"[BundlePrefetch] {tier} complete");
+                yield return null;
+            }
+            backgroundDownload = null;
         }
 
         private static async Task<Adventure> ReadSnapshotAsync(AdventureCatalog catalog, AdventureReply reply,

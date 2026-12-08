@@ -1,0 +1,5 @@
+{
+    "name": "YooAsset.RuntimeExtension",
+    "references": ["YooAsset", "Wx"],
+    "autoReferenced": false
+}

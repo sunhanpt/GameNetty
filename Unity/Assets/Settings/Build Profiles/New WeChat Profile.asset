@@ -41,7 +41,7 @@ MonoBehaviour:
           DST: D:/Personal/GameNetty/GameNetty/Unity/Build/MiniGame
           StreamCDN: 
           bundleHashLength: 32
-          bundlePathIdentifier: StreamingAssets;
+          bundlePathIdentifier: StreamingAssets;.bundle;
           bundleExcludeExtensions: json;
           AssetsUrl: 
           MemorySize: 256
