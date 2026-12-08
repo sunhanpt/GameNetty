@@ -16,6 +16,11 @@ public sealed partial class GameData : Luban.BeanBase
 {
     public GameData(ByteBuf _buf) 
     {
+        CampBalance = global::CapybaraConfig.CampBalance.DeserializeCampBalance(_buf);
+        JourneyBalance = global::CapybaraConfig.JourneyBalance.DeserializeJourneyBalance(_buf);
+        BattleBalance = global::CapybaraConfig.BattleBalance.DeserializeBattleBalance(_buf);
+        {int __n0 = _buf.ReadSize(); BattleEffects = new BattleEffectDefinition[__n0];for(var __index0 = 0 ; __index0 < __n0 ; __index0++) { BattleEffectDefinition __e0;__e0 = global::CapybaraConfig.BattleEffectDefinition.DeserializeBattleEffectDefinition(_buf); BattleEffects[__index0] = __e0;}}
+        {int __n0 = _buf.ReadSize(); BattleSkillRules = new BattleSkillRule[__n0];for(var __index0 = 0 ; __index0 < __n0 ; __index0++) { BattleSkillRule __e0;__e0 = global::CapybaraConfig.BattleSkillRule.DeserializeBattleSkillRule(_buf); BattleSkillRules[__index0] = __e0;}}
         {int __n0 = _buf.ReadSize(); Chapters = new Chapter[__n0];for(var __index0 = 0 ; __index0 < __n0 ; __index0++) { Chapter __e0;__e0 = global::CapybaraConfig.Chapter.DeserializeChapter(_buf); Chapters[__index0] = __e0;}}
         {int __n0 = _buf.ReadSize(); DailyRoute = new Chapter[__n0];for(var __index0 = 0 ; __index0 < __n0 ; __index0++) { Chapter __e0;__e0 = global::CapybaraConfig.Chapter.DeserializeChapter(_buf); DailyRoute[__index0] = __e0;}}
         {int __n0 = _buf.ReadSize(); Wheels = new WheelDefinition[__n0];for(var __index0 = 0 ; __index0 < __n0 ; __index0++) { WheelDefinition __e0;__e0 = global::CapybaraConfig.WheelDefinition.DeserializeWheelDefinition(_buf); Wheels[__index0] = __e0;}}
@@ -55,6 +60,11 @@ public sealed partial class GameData : Luban.BeanBase
         return new GameData(_buf);
     }
 
+    public readonly CampBalance CampBalance;
+    public readonly JourneyBalance JourneyBalance;
+    public readonly BattleBalance BattleBalance;
+    public readonly BattleEffectDefinition[] BattleEffects;
+    public readonly BattleSkillRule[] BattleSkillRules;
     public readonly Chapter[] Chapters;
     public readonly Chapter[] DailyRoute;
     public readonly WheelDefinition[] Wheels;
@@ -93,6 +103,11 @@ public sealed partial class GameData : Luban.BeanBase
 
     public  void ResolveRef(Tables tables)
     {
+        CampBalance?.ResolveRef(tables);
+        JourneyBalance?.ResolveRef(tables);
+        BattleBalance?.ResolveRef(tables);
+        foreach (var _e in BattleEffects) { _e?.ResolveRef(tables); }
+        foreach (var _e in BattleSkillRules) { _e?.ResolveRef(tables); }
         foreach (var _e in Chapters) { _e?.ResolveRef(tables); }
         foreach (var _e in DailyRoute) { _e?.ResolveRef(tables); }
         foreach (var _e in Wheels) { _e?.ResolveRef(tables); }
@@ -127,6 +142,11 @@ public sealed partial class GameData : Luban.BeanBase
     public override string ToString()
     {
         return "{ "
+        + "campBalance:" + CampBalance + ","
+        + "journeyBalance:" + JourneyBalance + ","
+        + "battleBalance:" + BattleBalance + ","
+        + "battleEffects:" + Luban.StringUtil.CollectionToString(BattleEffects) + ","
+        + "battleSkillRules:" + Luban.StringUtil.CollectionToString(BattleSkillRules) + ","
         + "chapters:" + Luban.StringUtil.CollectionToString(Chapters) + ","
         + "dailyRoute:" + Luban.StringUtil.CollectionToString(DailyRoute) + ","
         + "wheels:" + Luban.StringUtil.CollectionToString(Wheels) + ","

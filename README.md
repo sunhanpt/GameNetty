@@ -1,5 +1,7 @@
 # GameNetty
 
+[卡皮巴拉工程目录导航](Docs/Capybara/ProjectLayout.md)按功能列出客户端、服务端、策划表、Prefab 和构建工具的位置。
+
 [![UnityVersion](https://img.shields.io/badge/Unity%20Ver-2019.4.12++-blue.svg?style=flat-square)](https://github.com/ALEXTANGXIAO/GameNetty)
 [![License](https://img.shields.io/github/license/ALEXTANGXIAO/GameNetty)](https://github.com/ALEXTANGXIAO/GameNetty)
 [![License](https://img.shields.io/github/last-commit/ALEXTANGXIAO/GameNetty)](https://github.com/ALEXTANGXIAO/GameNetty)

@@ -17,6 +17,8 @@ public sealed partial class RecordedOpening : Luban.BeanBase
     public RecordedOpening(ByteBuf _buf) 
     {
         Chapter = _buf.ReadInt();
+        Seed = _buf.ReadInt();
+        EnemyModel = _buf.ReadInt();
         WheelDay = _buf.ReadInt();
         WheelEvent = _buf.ReadInt();
         WheelResource = _buf.ReadInt();
@@ -31,6 +33,8 @@ public sealed partial class RecordedOpening : Luban.BeanBase
     }
 
     public readonly int Chapter;
+    public readonly int Seed;
+    public readonly int EnemyModel;
     public readonly int WheelDay;
     public readonly int WheelEvent;
     public readonly int WheelResource;
@@ -49,6 +53,8 @@ public sealed partial class RecordedOpening : Luban.BeanBase
     {
         return "{ "
         + "chapter:" + Chapter + ","
+        + "seed:" + Seed + ","
+        + "enemyModel:" + EnemyModel + ","
         + "wheelDay:" + WheelDay + ","
         + "wheelEvent:" + WheelEvent + ","
         + "wheelResource:" + WheelResource + ","

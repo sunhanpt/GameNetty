@@ -87,6 +87,7 @@ namespace CapybaraRebuild
         }
 #endif
 
+        /// <summary>初始化资源包，查询版本后装载对应清单；编辑器使用本地包时还会检查必需地址。</summary>
         private static async Task InitializeAsync()
         {
             if (!YooAssets.Initialized)
@@ -114,6 +115,7 @@ namespace CapybaraRebuild
 #endif
         }
 
+        /// <summary>根据构建平台、编辑器本地包选择及远端地址，确定 YooAsset 文件系统和后续加载模式。</summary>
         private static InitializeParameters CreateParameters()
         {
             deliveryMode = DeliveryMode.Local;

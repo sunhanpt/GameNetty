@@ -5,6 +5,7 @@ set "WORKSPACE=..\.."
 
 dotnet "%WORKSPACE%\Tools\Luban\LubanRelease\Luban.dll" ^
     -t All ^
+    --validationFailAsError ^
     -c cs-bin ^
     -d bin ^
     --conf "%WORKSPACE%\Config\Excel\AdventureConfig\__luban__.conf" ^

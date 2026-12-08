@@ -6,7 +6,7 @@
     <OutputPath>../../Bin/</OutputPath>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../Unity/Assets/GameScripts/GameLogic/Capybara/Rules/*.cs" Link="Rules/%(Filename)%(Extension)" />
+    <Compile Include="../../Unity/Assets/GameScripts/GameLogic/Capybara/Gameplay/**/*.cs" Link="Gameplay/%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="../../Unity/Assets/GameScripts/GameProto/Generate/AdventureConfig/*.cs" Link="Config/%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../Unity/Assets/HotUpdate/Config/Adventure/adventureindex.bytes" LogicalName="adventureindex.bytes" />
     <EmbeddedResource Include="../../Unity/Assets/HotUpdate/Config/Adventure/adventuredata.bytes" LogicalName="adventuredata.bytes" />

@@ -8,7 +8,7 @@ WORKDIR /src
 COPY Share/ Share/
 COPY Server/ Server/
 COPY Config/ Config/
-COPY Unity/Assets/GameScripts/GameLogic/Capybara/Rules/ Unity/Assets/GameScripts/GameLogic/Capybara/Rules/
+COPY Unity/Assets/GameScripts/GameLogic/Capybara/Gameplay/ Unity/Assets/GameScripts/GameLogic/Capybara/Gameplay/
 COPY Unity/Assets/GameScripts/GameProto/Generate/AdventureConfig/ Unity/Assets/GameScripts/GameProto/Generate/AdventureConfig/
 COPY Unity/Assets/HotUpdate/Config/Adventure/adventureindex.bytes Unity/Assets/HotUpdate/Config/Adventure/adventuredata.bytes Unity/Assets/HotUpdate/Config/Adventure/adventurechallenges.bytes Unity/Assets/HotUpdate/Config/Adventure/offlinestops.bytes Unity/Assets/HotUpdate/Config/Adventure/eventmodels.bytes Unity/Assets/HotUpdate/Config/Adventure/
 

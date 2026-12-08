@@ -18,7 +18,7 @@ Unity/Assets/GameScripts/*
 Unity/Assets/GameScripts/GameLogic/*
 !Unity/Assets/GameScripts/GameLogic/Capybara/
 Unity/Assets/GameScripts/GameLogic/Capybara/*
-!Unity/Assets/GameScripts/GameLogic/Capybara/Rules/
+!Unity/Assets/GameScripts/GameLogic/Capybara/Gameplay/
 !Unity/Assets/GameScripts/GameProto/
 Unity/Assets/GameScripts/GameProto/*
 !Unity/Assets/GameScripts/GameProto/Generate/

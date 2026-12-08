@@ -10,7 +10,7 @@ byte[] stops = File.ReadAllBytes(Path.Combine(source, "offlinestops.bytes"));
 byte[] models = File.ReadAllBytes(Path.Combine(source, "eventmodels.bytes"));
 byte[] land = File.ReadAllBytes(Path.Combine(source, "landprofiles.bytes"));
 
-// Keep the wire version compatible with the same pre-index Luban rules.
+// The login configuration version identifies these three gameplay inputs.
 string version = Convert.ToBase64String(SHA256.HashData(
     new[] { rules, stops, models }.SelectMany(SHA256.HashData).ToArray()));
 var input = new ByteBuf(rules);
@@ -25,6 +25,9 @@ using var directory = new BinaryWriter(entries);
 var fields = typeof(GameData).GetFields(BindingFlags.Public | BindingFlags.Instance)
     .OrderBy(field => field.MetadataToken).ToArray();
 directory.Write(fields.Length);
+var effects = new Dictionary<int, BattleEffectDefinition>();
+var abilities = new Dictionary<int, BattleSkillRule>();
+BattleBalance battle = null;
 foreach (var field in fields)
 {
     bool array = field.FieldType.IsArray && field.FieldType != typeof(int[]);
@@ -41,6 +44,12 @@ foreach (var field in fields)
     {
         int start = input.ReaderIndex;
         object value = read();
+        switch (value)
+        {
+            case BattleBalance balance: battle = balance; break;
+            case BattleEffectDefinition definition: effects.Add(definition.Id, definition); break;
+            case BattleSkillRule ability: abilities.Add(ability.Id, ability); break;
+        }
         int length = input.ReaderIndex - start;
         directory.Write((int)payload.Position);
         directory.Write(length);
@@ -58,15 +67,14 @@ foreach (var field in fields)
 }
 if (!input.Empty) throw new InvalidDataException("The adventure index did not consume the complete Luban table.");
 
+ValidateSkills();
 Directory.CreateDirectory(destination);
 byte[] gameplayBytes = gameplay.ToArray();
 byte[] challengeBytes = challenges.ToArray();
 using var index = new MemoryStream();
 using var header = new BinaryWriter(index);
-header.Write("GNAI2");
+header.Write("GNAI3");
 header.Write(version);
-header.Write(SHA256.HashData(gameplayBytes));
-header.Write(SHA256.HashData(challengeBytes));
 entries.WriteTo(index);
 Write("adventuredata", gameplayBytes);
 Write("adventurechallenges", challengeBytes);
@@ -75,6 +83,41 @@ Write("eventmodels", models);
 Write("landprofiles", land);
 Write("adventureindex", index.ToArray());
 Console.WriteLine($"Adventure config: index {index.Length:N0} B, gameplay {gameplay.Length:N0} B, challenges {challenges.Length:N0} B.");
+
+void ValidateSkills()
+{
+    BattleEffectDefinition GetEffect(int id, string owner) => effects.TryGetValue(id, out var value)
+        ? value : throw new InvalidDataException($"{owner} refers to missing battle effect {id}.");
+
+    void RequireKind(int id, BattleEffect kind, string field)
+    {
+        if (GetEffect(id, field).Kind != kind)
+            throw new InvalidDataException($"{field} must refer to a {kind} effect.");
+    }
+
+    RequireKind(battle.RageStrikeEffectId, BattleEffect.SwordWave, nameof(battle.RageStrikeEffectId));
+    RequireKind(battle.KnifePoisonEffectId, BattleEffect.Poison, nameof(battle.KnifePoisonEffectId));
+    RequireKind(battle.KnifeLightningEffectId, BattleEffect.Lightning, nameof(battle.KnifeLightningEffectId));
+
+    foreach (var effect in effects.Values)
+    {
+        bool periodic = effect.Kind is BattleEffect.Poison or BattleEffect.Bleed;
+        if (effect.Kind == BattleEffect.None || periodic != (effect.Duration > 0))
+            throw new InvalidDataException($"Invalid kind or duration on battle effect {effect.Id} ({effect.Kind}).");
+    }
+    foreach (var ability in abilities.Values)
+    {
+        if (ability.Steps.Length == 0)
+            throw new InvalidDataException($"Battle skill {ability.Id} has no effects.");
+        foreach (var step in ability.Steps)
+        {
+            var effect = GetEffect(step.EffectId, $"Battle skill {ability.Id}");
+            bool affectsHero = effect.Kind is BattleEffect.Heal or BattleEffect.Rage or BattleEffect.Shield;
+            if (affectsHero != (step.Target == SkillTarget.Self))
+                throw new InvalidDataException($"Battle skill {ability.Id} cannot apply {effect.Kind} to {step.Target}.");
+        }
+    }
+}
 
 void Write(string name, byte[] bytes)
 {

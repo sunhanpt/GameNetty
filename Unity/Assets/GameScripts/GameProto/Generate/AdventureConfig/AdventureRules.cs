@@ -27,6 +27,11 @@ public partial class AdventureRules
     }
 
 
+     public CampBalance CampBalance => _data.CampBalance;
+     public JourneyBalance JourneyBalance => _data.JourneyBalance;
+     public BattleBalance BattleBalance => _data.BattleBalance;
+     public BattleEffectDefinition[] BattleEffects => _data.BattleEffects;
+     public BattleSkillRule[] BattleSkillRules => _data.BattleSkillRules;
      public Chapter[] Chapters => _data.Chapters;
      public Chapter[] DailyRoute => _data.DailyRoute;
      public WheelDefinition[] Wheels => _data.Wheels;

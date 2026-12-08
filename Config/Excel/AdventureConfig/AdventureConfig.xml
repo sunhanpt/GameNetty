@@ -182,7 +182,144 @@
         <var name="expToNext" type="int"/>
     </bean>
 
+    <enum name="SkillTiming">
+        <var name="Round" value="0"/>
+        <var name="Hit" value="1"/>
+        <var name="Rage" value="2"/>
+        <var name="Counter" value="3"/>
+    </enum>
+
+    <enum name="BattleEffect">
+        <var name="None" value="0"/>
+        <var name="Lightning" value="1"/>
+        <var name="Fire" value="2"/>
+        <var name="Ice" value="3"/>
+        <var name="Knife" value="4"/>
+        <var name="SwordWave" value="5"/>
+        <var name="Spear" value="6"/>
+        <var name="Explosion" value="7"/>
+        <var name="Poison" value="8"/>
+        <var name="Bleed" value="9"/>
+        <var name="Heal" value="10"/>
+        <var name="Shield" value="11"/>
+        <var name="Rage" value="12"/>
+    </enum>
+
+    <bean name="CampBalance">
+        <var name="staminaLimit" type="int#range=[1,2147483647]"/>
+        <var name="shopUnlockDay" type="int"/>
+        <var name="talentUnlockDay" type="int"/>
+        <var name="chestUnlockChapter" type="int"/>
+        <var name="chestUnlockDay" type="int"/>
+        <var name="mountPrice" type="int"/>
+        <var name="artifactPrice" type="int"/>
+        <var name="companionUnlockChapter" type="int"/>
+        <var name="chestItemIds" type="array,int"/>
+        <var name="petRecruitPrice" type="int"/>
+        <var name="forgeMaterialId" type="int"/>
+        <var name="forgeMaxLevel" type="int"/>
+        <var name="forgeBasePrice" type="int"/>
+        <var name="forgeMaterialCost" type="int#range=[1,2147483647]"/>
+        <var name="forgeAttackPerLevel" type="int"/>
+        <var name="forgeHpPerLevel" type="int"/>
+        <var name="gearBasePrice" type="int"/>
+        <var name="activityLimit" type="int"/>
+        <var name="sweepActivity" type="int"/>
+        <var name="winActivity" type="int"/>
+        <var name="dailyWinActivity" type="int"/>
+    </bean>
+
+    <bean name="JourneyBalance">
+        <var name="supplyPrice" type="int"/>
+        <var name="supplyHealDivisor" type="int#range=[1,2147483647]"/>
+        <var name="restHealDivisor" type="int#range=[1,2147483647]"/>
+        <var name="fishingChance" type="int#range=[0,100]"/>
+        <var name="fishingBaseGold" type="int"/>
+        <var name="fishingGoldRollDivisor" type="int#range=[1,2147483647]"/>
+        <var name="fishingWinExperience" type="int"/>
+        <var name="fishingMissExperience" type="int"/>
+        <var name="chestBaseGold" type="int"/>
+        <var name="eventBaseGold" type="int"/>
+        <var name="eventGoldRoll" type="int#range=[0,2147483647]"/>
+        <var name="eventExperience" type="int"/>
+        <var name="experienceGroup" type="int"/>
+        <var name="fallbackExperience" type="int"/>
+        <var name="baseSkillChoices" type="int#range=[1,2147483647]"/>
+        <var name="minimumSkillChoices" type="int#range=[1,2147483647]"/>
+    </bean>
+
+    <bean name="BattleBalance">
+        <var name="challengeRoundLimit" type="int"/>
+        <var name="fullRecharge" type="int#range=[1,2147483647]"/>
+        <var name="attackRecharge" type="int"/>
+        <var name="skillRecharge" type="int"/>
+        <var name="rageStrikeEffectId" type="int"/>
+        <var name="knifeLightningEffectId" type="int"/>
+        <var name="knifePoisonEffectId" type="int"/>
+        <var name="knifeHealPercent" type="int"/>
+        <var name="burnChance" type="int"/>
+        <var name="burnPower" type="int"/>
+        <var name="burnTurns" type="int"/>
+        <var name="freezeChance" type="int"/>
+        <var name="normalPoisonTurns" type="int"/>
+        <var name="normalBurnTurns" type="int"/>
+        <var name="normalBleedTurns" type="int"/>
+        <var name="baseCritChance" type="int"/>
+        <var name="critMultiplier" type="float"/>
+        <var name="petRoundInterval" type="int#range=[1,2147483647]"/>
+        <var name="artifactRoundInterval" type="int#range=[1,2147483647]"/>
+        <var name="damageReductionLimit" type="int"/>
+        <var name="victoryHealDivisor" type="int#range=[1,2147483647]"/>
+        <var name="fallbackGold" type="int"/>
+        <var name="fallbackExperience" type="int"/>
+        <var name="experiencePerTier" type="int"/>
+        <var name="attackGrowth" type="float"/>
+        <var name="hpGrowth" type="float"/>
+        <var name="practiceLevelGrowth" type="float"/>
+        <var name="practiceStageGrowth" type="float"/>
+        <var name="practiceLevelGrowthCap" type="int"/>
+        <var name="practiceStageGrowthCap" type="int"/>
+        <var name="practiceMinHp" type="int"/>
+        <var name="practiceMaxHp" type="int"/>
+        <var name="practiceMinAttack" type="int"/>
+        <var name="practiceMaxAttack" type="int"/>
+        <var name="practiceMaxDefence" type="int"/>
+    </bean>
+
+    <enum name="SkillTarget">
+        <var name="Self" value="0"/>
+        <var name="Enemy" value="1"/>
+        <var name="AllEnemies" value="2"/>
+    </enum>
+
+    <bean name="BattleEffectDefinition">
+        <var name="id" type="int#range=[1,2147483647]"/>
+        <var name="kind" type="BattleEffect"/>
+        <var name="magnitude" type="int#range=[0,2147483647]"/>
+        <var name="duration" type="int#range=[0,2147483647]"/>
+    </bean>
+
+    <bean name="BattleSkillStep">
+        <var name="effectId" type="int"/>
+        <var name="target" type="SkillTarget"/>
+        <var name="count" type="int#range=[1,2147483647]"/>
+    </bean>
+
+    <bean name="BattleSkillRule">
+        <var name="id" type="int"/>
+        <var name="timing" type="SkillTiming"/>
+        <var name="steps" type="array,BattleSkillStep"/>
+        <var name="firstRound" type="int#range=[1,2147483647]"/>
+        <var name="cooldown" type="int#range=[0,2147483647]"/>
+        <var name="chance" type="float#range=[0,100]"/>
+    </bean>
+
     <bean name="GameData">
+        <var name="campBalance" type="CampBalance"/>
+        <var name="journeyBalance" type="JourneyBalance"/>
+        <var name="battleBalance" type="BattleBalance"/>
+        <var name="battleEffects" type="array,BattleEffectDefinition"/>
+        <var name="battleSkillRules" type="array,BattleSkillRule"/>
         <var name="chapters" type="array,Chapter"/>
         <var name="dailyRoute" type="array,Chapter"/>
         <var name="wheels" type="array,WheelDefinition"/>
@@ -334,6 +471,8 @@
 
     <bean name="RecordedOpening">
         <var name="chapter" type="int"/>
+        <var name="seed" type="int"/>
+        <var name="enemyModel" type="int"/>
         <var name="wheelDay" type="int"/>
         <var name="wheelEvent" type="int"/>
         <var name="wheelResource" type="int"/>

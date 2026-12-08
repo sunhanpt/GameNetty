@@ -10,6 +10,7 @@ using UnityEngine.UI;
 using Scene = ET.Scene;
 using UnityScene = UnityEngine.SceneManagement.Scene;
 
+/// <summary>登录场景的入口，负责账号交互、会话建立以及进入或退出冒险场景。</summary>
 public class LoginPanel : MonoBehaviour
 {
     public InputField account;
@@ -52,6 +53,7 @@ public class LoginPanel : MonoBehaviour
         LoginAsync().Coroutine();
     }
 
+    /// <summary>先准备配置版本并建立登录会话，再取营地摘要准备首屏；完整角色存档按需读取。</summary>
     private async ETTask LoginAsync()
     {
         if (loggingIn) return;
@@ -132,6 +134,7 @@ public class LoginPanel : MonoBehaviour
         }
     }
 
+    /// <summary>叠加加载冒险场景，绑定当前登录会话；加载或绑定失败时恢复登录场景。</summary>
     private async Task OpenJourney(AdventureCatalog catalog, Adventure camp, (CampOverviewData View, long Revision) overview,
         EntityRef<ClientSenderComponent> loginSession, string playerName)
     {

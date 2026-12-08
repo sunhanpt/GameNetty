@@ -42,6 +42,7 @@ namespace CapybaraRebuild
             };
         }
 
+        /// <summary>登录前准备配置索引，从中取得客户端参与登录校验的配置版本。</summary>
         public static Task PrepareCatalogAsync(Action<string> report = null) =>
             Retryable(ref catalogPreparation, () => PrepareConfigAsync(report, AdventureConfigIndex.IndexFile));
 
@@ -49,6 +50,7 @@ namespace CapybaraRebuild
             Retryable(ref adventureConfigPreparation, () => PrepareConfigAsync(report,
                 AdventureConfigIndex.GameplayFile, OfflineStopsFile, EventModelsFile));
 
+        /// <summary>进入或恢复挑战前准备挑战正文，普通营地流程可以跳过这项加载。</summary>
         internal static Task PrepareChallengeConfigAsync(Action<string> report = null) =>
             Retryable(ref challengeConfigPreparation, () => PrepareConfigAsync(report, AdventureConfigIndex.ChallengesFile));
 
@@ -104,6 +106,7 @@ namespace CapybaraRebuild
             return locations.Concat(additional);
         }
 
+        /// <summary>创建营地后台下载器。高优先级覆盖当前地图和常用界面，低优先级补齐包内其余待下载资源；调用方负责启动。</summary>
         internal static ResourceDownloaderOperation CreateCampBackgroundDownload(bool highPriority, Adventure camp)
         {
             if (!highPriority)

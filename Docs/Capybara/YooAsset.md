@@ -55,7 +55,7 @@
 在 [Config/Excel/AdventureConfig](../../Config/Excel/AdventureConfig) 修改源表，然后运行 [GenConfig_Adventure.bat](../../Tools/Luban/GenConfig_Adventure.bat)。现有的客户端和服务端 Luban 脚本也会调用它。
 
 - 源表沿用 JSON。Luban 根据 `AdventureConfig.xml` 校验字段类型并生成 C# 读取器与 `.bytes`。像 `Challenge.rewardStage` 这样的可空列表使用 `{"values": [...]}`，省略字段表示未配置。
-- 新增玩法字段时，在规则模型和 [AdventureConfigMapping.cs](../../Unity/Assets/GameScripts/GameLogic/Capybara/Rules/AdventureConfigMapping.cs) 中补齐对应字段的读取。
+- 新增玩法字段时，在规则模型和 [AdventureConfigMapping.cs](../../Unity/Assets/GameScripts/GameLogic/Capybara/Gameplay/Config/AdventureConfigMapping.cs) 中补齐对应字段的读取。
 - 客户端从 YooAsset 加载 `.bytes`。服务端将共享玩法 `.bytes` 嵌入 `CapybaraRules.dll`。`landprofiles.bytes` 仅用于客户端表现。索引格式、加载时机和验证方法见 [冒险策划表按需加载](AdventureConfigOnDemand.md)。
 - 首次切换到 Luban 需要一起发布新版客户端、YooAsset 资源包和服务端。后续仅调整配置数据时，两端使用同一份新规则字节。
 
