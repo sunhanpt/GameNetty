@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using YooAsset;
+
+namespace CapybaraRebuild
+{
+    public static partial class GameAssets
+    {
+        public enum UiGroup { Camp, CampDetails, CampGear, Talent, Journey, Skills, Wheel, Result, Developer }
+
+        // The collector uses the same grouping so loading one prefab does not pull in art for another screen.
+        public static UiGroup GetUiGroup(string address)
+        {
+            string name = address.Substring(address.LastIndexOf('/') + 1);
+            if (name.StartsWith("Talent", StringComparison.Ordinal) || name is "CampTalent" or "InputShield")
+                return UiGroup.Talent;
+            if (name.StartsWith("Shop", StringComparison.Ordinal) ||
+                name.StartsWith("Equipment", StringComparison.Ordinal) || name.StartsWith("ChestReward", StringComparison.Ordinal))
+                return UiGroup.CampGear;
+            if (name.StartsWith("Wheel", StringComparison.Ordinal) || name.StartsWith("Fortune", StringComparison.Ordinal))
+                return UiGroup.Wheel;
+            if (name.StartsWith("LearnedSkill", StringComparison.Ordinal) || name.StartsWith("Skill", StringComparison.Ordinal))
+                return UiGroup.Skills;
+            if (name.StartsWith("AdventureReward", StringComparison.Ordinal))
+                return UiGroup.Result;
+            return name switch
+            {
+                "Camp" or "CampMenu" or "PlayerHud" or "CampCurrencies" or "CampNavigation" or "CampShortcuts" or "CampTab" or
+                "CampTabActive" or "CampUnlockNotice" or "World" or "WorldView" or "SeaRaft" or "Art" or "Rect" or
+                "Panel" or "ListAction" or "ListLabel" or "ListRow" or "LoadError" or "SaveError" or "SaveRecovery" => UiGroup.Camp,
+                "ChapterPicker" or "ChallengePicker" or "ChapterMilestones" or "ChapterSweep" or "ChapterStart" or
+                "ChapterRewards" or "PlayerProfile" or "ChestInventory" => UiGroup.CampDetails,
+                "CampDialogs" or "CampItems" or "CampPages" or "ChestRates" or "GearUtility" or
+                "MountCatalog" or "MountCatalogRow" or "PurchasePreview" => UiGroup.CampGear,
+                "AngelChoice" or "DemonChoice" or "ChestChoice" => UiGroup.Skills,
+                "AdventureResult" or "AdventureVictoryAnimation" or "ChallengeResult" or "ResultReturn" or
+                "DamageResultEntry" or "Victory" => UiGroup.Result,
+                "GmPicker" => UiGroup.Developer,
+                _ => UiGroup.Journey
+            };
+        }
+
+        public static Task PrepareCatalogAsync(Action<string> report = null) =>
+            Retryable(ref catalogPreparation, () => PrepareConfigAsync(report, AdventureConfigIndex.IndexFile));
+
+        internal static Task PrepareAdventureConfigAsync(Action<string> report = null) =>
+            Retryable(ref adventureConfigPreparation, () => PrepareConfigAsync(report,
+                AdventureConfigIndex.GameplayFile, OfflineStopsFile, EventModelsFile));
+
+        internal static Task PrepareChallengeConfigAsync(Action<string> report = null) =>
+            Retryable(ref challengeConfigPreparation, () => PrepareConfigAsync(report, AdventureConfigIndex.ChallengesFile));
+
+        private static async Task PrepareConfigAsync(Action<string> report, params string[] names)
+        {
+            await EnsureInitializedAsync();
+            var locations = names.Select(name => AdventureConfigRoot + name).ToArray();
+            foreach (string location in locations)
+            {
+                if (!package.CheckLocationValid(location))
+                    throw new InvalidOperationException($"YooAsset 清单缺少配置资源 {location}，请检查当前平台的资源版本。");
+            }
+
+            await PrepareLocationsAsync(locations, report);
+        }
+
+        internal static Task PrepareUiAsync(UiGroup group, Action<string> report = null)
+        {
+            UiPreparations.TryGetValue(group, out Task task);
+            UiPreparations[group] = Retryable(ref task, () => PrepareAddressesAsync(UiLocations(group), report));
+            return task;
+        }
+
+        private static IEnumerable<string> TaggedAddresses(params string[] tags)
+        {
+            // The manifest is ready when PrepareAddressesAsync starts enumerating.
+            foreach (var info in package.GetAssetInfos(tags))
+                yield return info.Address;
+        }
+
+        private static IEnumerable<string> UiLocations(UiGroup group)
+        {
+            var locations = TaggedAddresses("ui")
+                .Where(address => address.StartsWith("UI/", StringComparison.Ordinal) && GetUiGroup(address) == group);
+
+            IEnumerable<string> InDirectory(string tag, string directory) => TaggedAddresses(tag)
+                .Where(address => address.StartsWith(directory, StringComparison.Ordinal));
+
+            var additional = group switch
+            {
+                UiGroup.Camp => InDirectory("actor", "SpineActors/Hero/").Concat(InDirectory("ui", "Reference/CampMenu/"))
+                    .Concat(new[] { "Reference/Magic", "Reference/Town-sky-1", LandProfilesAddress,
+                        "Reference/Hero", "Art/Hero", "Art/Pet", "Art/SeaCurrent", "Art/SeaDusk", "Art/SeaNight" }),
+                UiGroup.CampGear => InDirectory("ui", "Reference/CampPages/"),
+                UiGroup.Talent => InDirectory("ui", "Reference/CampTalent/"),
+                UiGroup.Journey => InDirectory("audio", "Audio/").Concat(new[] { "Art/Camp", "Art/Chest", "Art/Spark", "Reference/Pill" }),
+                UiGroup.Skills => InDirectory("ui", "Reference/SkillUI/Chrome/"),
+                UiGroup.Wheel => InDirectory("ui", "Reference/FortuneWheel/"),
+                UiGroup.Result => InDirectory("ui", "Reference/AdventureVictory/")
+                    .Concat(InDirectory("actor", "SpineActors/JourneyVictory/")).Append("Reference/SkillUI/Chrome/LearnedBook"),
+                _ => Array.Empty<string>()
+            };
+            return locations.Concat(additional);
+        }
+
+        internal static ResourceDownloaderOperation CreateCampBackgroundDownload(bool highPriority, Adventure camp)
+        {
+            if (!highPriority)
+                return package.CreateResourceDownloader(downloadingMaxNumber: 1, failedTryAgain: 2);
+
+            var locations = WorldView.WorldAddresses(camp)
+                .Concat(UiLocations(UiGroup.Journey))
+                .Concat(UiLocations(UiGroup.Skills))
+                .Concat(UiLocations(UiGroup.CampDetails))
+                .Concat(UiLocations(UiGroup.CampGear))
+                .Distinct(StringComparer.Ordinal).Where(package.CheckLocationValid).ToArray();
+            return package.CreateBundleDownloader(locations, recursiveDownload: false, downloadingMaxNumber: 2, failedTryAgain: 2);
+        }
+
+        internal static Task PrepareBattleAsync(Action<string> report = null) =>
+            Retryable(ref battlePreparation, () => PrepareAddressesAsync(BattleLocations(), report));
+
+        private static IEnumerable<string> BattleLocations() =>
+            TaggedAddresses("actor", "effect").Where(address => address.StartsWith("Reference/CombatEffects/", StringComparison.Ordinal) ||
+                    address.StartsWith("SpineActors/Fight/", StringComparison.Ordinal))
+                .Concat(new[] { "Art/Boss", "Art/Slime", "Art/Wolf", "Art/KnifePortal", "Reference/Mage", "Reference/MageProjectile" });
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal static Task PrepareGmAssetsAsync() =>
+            PrepareAddressesAsync(TaggedAddresses("map", "enemy", "ui", "art", "actor", "effect", "audio"));
+#endif
+    }
+}
