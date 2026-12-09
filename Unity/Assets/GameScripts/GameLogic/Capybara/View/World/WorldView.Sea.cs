@@ -6,22 +6,36 @@ namespace CapybaraRebuild
 {
     internal sealed partial class WorldView
     {
+        /// <summary>两种海面光照之间的过渡时长。</summary>
         private const float SeaLightTransition=2f;
+        /// <summary>黄昏、夜色与海面图层。</summary>
         private readonly RawImage seaDusk,seaNight,seaSurface;
+        /// <summary>主角与敌方木筏的场景实例。</summary>
         private SeaRaft playerRaft,enemyRaft;
+        /// <summary>水上旅程当前的表现状态。</summary>
         private Run seaRun;
+        /// <summary>当前海面光照状态。</summary>
         private int seaLight;
+        /// <summary>当前光照过渡已用时间。</summary>
         private float seaLightElapsed;
+        /// <summary>光照过渡的起始、目标与当前混合状态。</summary>
         private Vector2 seaLightFrom,seaLightTo,seaLightBlend;
 
+        /// <summary>当前地图是否启用乘筏表现。</summary>
         private bool UsesSeaRafts => (campView || journeyMap) && SeaRaftMotion.IsRaftMap(LandscapeId);
 
+        /// <summary>保存单只木筏的船体、尾流和筏头水波节点。</summary>
         private sealed class SeaRaft
         {
+            /// <summary>单只木筏的布局根节点。</summary>
             internal RectTransform root;
+            /// <summary>尾流、船体与筏头水波的绘制部件。</summary>
             internal RawImage wake,hull,bowWaves;
         }
 
+        /// <summary>重置水面、木筏和乘员的场景状态。</summary>
+        /// <param name="game">当前使用的冒险逻辑实例。</param>
+        /// <param name="battle">是否采用战斗状态。</param>
         private void ResetSeaScene(Adventure game,bool battle)
         {
             var run=IsSeaJourney && LandscapeId==DaytimeSeaMap?game.Run:null;
@@ -43,6 +57,8 @@ namespace CapybaraRebuild
             if(battle && game.Run.enemies.Count>0) enemyRaft=CreateSeaRaft(true);
         }
 
+        /// <summary>创建木筏的船身与水波图层。</summary>
+        /// <param name="enemy">参与本次处理的敌方单位。</param>
         private SeaRaft CreateSeaRaft(bool enemy)
         {
             var raft=InstantiateUi("Widgets/SeaRaft",actorLayer);
@@ -53,8 +69,13 @@ namespace CapybaraRebuild
             return new SeaRaft{root=raft,wake=wake,hull=hull,bowWaves=UiChild(raft,"Bow waves").GetComponent<RawImage>()};
         }
 
+        /// <summary>计算昼夜效果的混合权重。</summary>
+        /// <param name="light">当前采用的光照状态。</param>
         private static Vector2 SeaLightWeights(int light) => light==1?Vector2.right:light==2?Vector2.up:Vector2.zero;
 
+        /// <summary>选择当前水面使用的时段。</summary>
+        /// <param name="seed">用于复现随机序列的种子。</param>
+        /// <param name="day">冒险天数或游戏日期。</param>
         private void SetSeaTime(int seed,int day)
         {
             int light=SeaRaftMotion.LightForDay(seed,day);
@@ -65,11 +86,14 @@ namespace CapybaraRebuild
             seaLightElapsed=0;
         }
 
+        /// <summary>将昼夜光照应用到海面图层。</summary>
         private void ApplySeaLighting()
         {
             SetLayer(seaDusk,seaLightBlend.x);
             SetLayer(seaNight,seaLightBlend.y);
 
+            // 更新单个海景图层的显示状态。
+            // alpha 为透明度，0 为透明、1 为不透明。
             void SetLayer(RawImage layer,float alpha)
             {
                 layer.enabled=seaRun!=null && layer.texture!=null && alpha>0;
@@ -77,6 +101,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>推进木筏靠近、接触和回弹的演出。</summary>
+        /// <param name="dt">距上次更新的时间，单位为秒。</param>
         private void AdvanceSeaEncounter(float dt)
         {
             float previous=dashElapsed;
@@ -89,6 +115,7 @@ namespace CapybaraRebuild
             if(dashElapsed>=SeaRaftMotion.Duration) dashElapsed=-1;
         }
 
+        /// <summary>在木筏接触位置播放水花。</summary>
         private void SplashAtContact()
         {
             if(encounterDustBrush==null) encounterDustBrush=MakeDashBrush(false);
@@ -106,6 +133,9 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>每帧更新木筏及其乘员位置。</summary>
+        /// <param name="dt">距上次更新的时间，单位为秒。</param>
+        /// <param name="cruising">是否使用巡航阶段的运动。</param>
         private void AnimateSeaRafts(float dt,bool cruising)
         {
             seaLightElapsed=Mathf.Min(SeaLightTransition,seaLightElapsed+dt);
@@ -131,6 +161,7 @@ namespace CapybaraRebuild
             float enemyLift=DrawRaft(enemyRaft,enemyX,hero.position.y,1.6f,-recoil);
             foreach(var enemy in enemies) PoseRider(enemy,enemyX-BattleMotion.EnemyHome,enemyLift,-recoil*12);
 
+            // 根据木筏姿态定位乘员。
             void PoseRider(Actor rider,float offset,float lift,float tilt)
             {
                 if(rider==null) return;
@@ -139,6 +170,9 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>绘制航行时筏头两侧的水波。</summary>
+        /// <param name="raft">当前更新的木筏实例。</param>
+        /// <param name="cruising">是否使用巡航阶段的运动。</param>
         private void DrawBowWaves(SeaRaft raft,bool cruising)
         {
             var waves=raft.bowWaves;
@@ -152,6 +186,12 @@ namespace CapybaraRebuild
             waves.color=new Color(.82f,.96f,1,opacity*.95f);
         }
 
+        /// <summary>按当前状态刷新单个木筏的显示。</summary>
+        /// <param name="raft">当前更新的木筏实例。</param>
+        /// <param name="x">横向位置或偏移。</param>
+        /// <param name="y">纵向位置或偏移。</param>
+        /// <param name="wavePhase">当前水波的相位。</param>
+        /// <param name="recoil">碰撞后的回弹幅度。</param>
         private float DrawRaft(SeaRaft raft,float x,float y,float wavePhase,float recoil)
         {
             float wave=Mathf.Sin(time*3.3f+wavePhase);

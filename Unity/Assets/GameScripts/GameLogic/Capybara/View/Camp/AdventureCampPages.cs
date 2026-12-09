@@ -7,15 +7,24 @@ namespace CapybaraRebuild
 {
     public sealed partial class AdventureScreen
     {
+        /// <summary>营地商店的商品分类。</summary>
         private enum ShopCategory { Equipment, Gems, Value, Gifts, Recharge }
+        /// <summary>商店各分类的页签文字。</summary>
         private static readonly string[] ShopLabels={"装备商店","宝石商店","超值精选","礼包商城","充值"};
+        /// <summary>穿戴槽的显示名称。</summary>
         private static readonly string[] SlotLabels={"武器","护甲","戒指","戒指","饰品","饰品"};
+        /// <summary>与穿戴槽顺序对应的图标。</summary>
         private static readonly string[] SlotIcons={"weapon","cloth","ring","ring","accessory","accessory"};
+        /// <summary>当前商店分类。</summary>
         private ShopCategory shopCategory;
+        /// <summary>当前浏览的章节礼包位置。</summary>
         private int chapterPackIndex=-1;
+        /// <summary>营地页面持有的详情弹窗。</summary>
         private Action campPageDialog;
+        /// <summary>是否按装备类型展示背包。</summary>
         private bool sortEquipmentByType;
 
+        /// <summary>展示装备商店的分类与商品。</summary>
         private void DrawEquipmentShop()
         {
             var shop=LoadView("Shop",overlay);
@@ -57,6 +66,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>切换当前商店分类。</summary>
+        /// <param name="category">当前选择的分类。</param>
         private void SwitchShop(ShopCategory category)
         {
             if(shopCategory==category) return;
@@ -65,6 +76,8 @@ namespace CapybaraRebuild
             Refresh();
         }
 
+        /// <summary>展示当前商店页的宝箱列表。</summary>
+        /// <param name="list">承载或保存条目的列表。</param>
         private void DrawShopChests(RectTransform list)
         {
             DrawShopChapterPacks(list);
@@ -91,6 +104,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>展示按章节解锁的礼包。</summary>
+        /// <param name="list">承载或保存条目的列表。</param>
         private void DrawShopChapterPacks(RectTransform list)
         {
             var packs=game.CampStock.chapterPacks.Where(pack=>pack.chapter<=game.Profile.highest).ToArray();
@@ -123,6 +138,10 @@ namespace CapybaraRebuild
             MountButton(card, "CampPages/DrawShopChapterPacks/btn_yellow", action: ()=>ShowPageDialog(()=>DrawPurchasePreview(goods)), enabled: true, viewportScale: true);
         }
 
+        /// <summary>绑定一个可购买宝箱的价格、奖励与操作。</summary>
+        /// <param name="card">本条内容对应的卡片预制体实例。</param>
+        /// <param name="chest">当前宝箱的配置或进度。</param>
+        /// <param name="silver">是否采用银色样式。</param>
         private void DrawShopChest(RectTransform card,EquipmentChest chest,bool silver)
         {
             string title=silver?"冒险者补给箱":"英雄补给箱";
@@ -151,12 +170,18 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>提交指定次数的开箱操作并展示结果。</summary>
+        /// <param name="chest">当前宝箱的配置或进度。</param>
+        /// <param name="offer">本轮候选项的配置。</param>
         private void OpenShopChest(EquipmentChest chest,(int currency,int cost,int draws) offer)
         {
             Change(new AdventureCommand(JourneyAction.OpenShopChest,chest.id,currency:offer.currency,cost:offer.cost,draws:offer.draws),
                 true,result=>ShowPageDialog(()=>DrawChestRewards(result.rewards,chest)));
         }
 
+        /// <summary>展示宝箱奖池及其概率。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
+        /// <param name="chest">当前宝箱的配置或进度。</param>
         private void DrawChestRates(string name,EquipmentChest chest)
         {
             var panel=PageDialog("ChestRates",name);
@@ -169,6 +194,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>展示当前分类的商品目录。</summary>
+        /// <param name="list">承载或保存条目的列表。</param>
         private void DrawShopCatalog(RectTransform list)
         {
             if(shopCategory==ShopCategory.Recharge)
@@ -218,6 +245,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>展示购买前的价格与奖励预览。</summary>
+        /// <param name="label">显示标签或文字控件。</param>
         private void DrawPurchasePreview(string label)
         {
             var panel=PageDialog("PurchasePreview","商品预览");
@@ -225,6 +254,7 @@ namespace CapybaraRebuild
             MountText(panel, "CampPages/DrawPurchasePreview/当前离线，无法完成购买");
         }
 
+        /// <summary>更新已穿戴装备与背包界面。</summary>
         private void DrawEquipmentPage()
         {
             var page=LoadView("Equipment",overlay);
@@ -274,6 +304,11 @@ namespace CapybaraRebuild
             DrawEquipmentInventory(list,game.BackpackEquipment.ToArray(),null);
         }
 
+        /// <summary>绑定单个装备格的物品与点击操作。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="item">当前处理的物品或配置条目。</param>
+        /// <param name="emptyIcon">内容为空时使用的替代图标。</param>
+        /// <param name="clicked">点击后执行的回调。</param>
         private RectTransform DrawGearTile(RectTransform parent,EquipmentItem item,string emptyIcon,Action clicked)
         {
             var tile=InstantiateUi("Widgets/EquipmentTile",parent);
@@ -292,6 +327,10 @@ namespace CapybaraRebuild
             return tile;
         }
 
+        /// <summary>按当前排序展示背包装备。</summary>
+        /// <param name="list">承载或保存条目的列表。</param>
+        /// <param name="items">参与选择或展示的候选集合。</param>
+        /// <param name="slot">装备、角色或界面元素的槽位。</param>
         private void DrawEquipmentInventory(RectTransform list,EquipmentItem[] items,int? slot)
         {
             var ordered=(sortEquipmentByType?items.OrderBy(item=>item.type).ThenByDescending(item=>item.quality):
@@ -317,6 +356,8 @@ namespace CapybaraRebuild
             while(start<ordered.Length);
         }
 
+        /// <summary>显示指定穿戴槽位的候选装备。</summary>
+        /// <param name="slot">装备、角色或界面元素的槽位。</param>
         private void OpenEquipmentSlot(int slot)
         {
             var item=game.Equipment(game.Profile.wornEquipment[slot]);
@@ -324,6 +365,8 @@ namespace CapybaraRebuild
             else ShowPageDialog(()=>DrawSlotCandidates(slot));
         }
 
+        /// <summary>列出与当前槽位兼容的装备。</summary>
+        /// <param name="slot">装备、角色或界面元素的槽位。</param>
         private void DrawSlotCandidates(int slot)
         {
             var panel=PageDialog("EquipmentSlot",SlotLabels[slot]);
@@ -336,6 +379,10 @@ namespace CapybaraRebuild
             else DrawEquipmentInventory(MountList(panel, "CampPages/DrawSlotCandidates/List"),candidates,slot);
         }
 
+        /// <summary>展示选中装备的属性与操作。</summary>
+        /// <param name="item">当前处理的物品或配置条目。</param>
+        /// <param name="selectedSlot">当前选中的槽位。</param>
+        /// <param name="equipped">是否处于已装备状态。</param>
         private void DrawGearDetails(EquipmentItem item,int? selectedSlot,bool equipped)
         {
             var panel=PageDialog("EquipmentDetails",item.name);
@@ -359,11 +406,15 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>提交换装选择并刷新对应栏位。</summary>
+        /// <param name="slot">装备、角色或界面元素的槽位。</param>
+        /// <param name="id">目标条目的标识。</param>
         private void ApplyEquipment(int slot,int id)
         {
             Change(JourneyAction.ChangeEquipment,id,slot,onSuccess:_=>ShowPageDialog(null));
         }
 
+        /// <summary>显示营地持有的物品。</summary>
         private void DrawCampItems()
         {
             var panel=PageDialog("CampItems","道具");
@@ -373,6 +424,8 @@ namespace CapybaraRebuild
             if(list.childCount==0) LabelRow(list,"暂无道具");
         }
 
+        /// <summary>显示装备相关的辅助操作。</summary>
+        /// <param name="kind">决定本次处理分支的类别。</param>
         private void DrawGearUtility(int kind)
         {
             var panel=PageDialog("GearUtility",kind==0?"宠物":"神器");
@@ -395,12 +448,17 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>打开营地页面内的详情弹窗。</summary>
+        /// <param name="draw">在指定容器中绑定或绘制内容的委托。</param>
         private void ShowPageDialog(Action draw)
         {
             campPageDialog=draw;
             Refresh(true);
         }
 
+        /// <summary>构建当前页面使用的弹窗内容区域。</summary>
+        /// <param name="prefab">需要实例化的预制体。</param>
+        /// <param name="title">页面或条目的标题。</param>
         private RectTransform PageDialog(string prefab,string title)
         {
             var panel=Modal(prefab);
@@ -410,6 +468,9 @@ namespace CapybaraRebuild
             return panel;
         }
 
+        /// <summary>在页面内展示一行条目。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="height">目标区域的高度。</param>
         private RectTransform PageRow(RectTransform parent,int height)
         {
             var row=MountPart(parent, "CampPages/PageRow/Content row");

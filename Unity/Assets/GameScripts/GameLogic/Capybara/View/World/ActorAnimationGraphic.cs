@@ -7,23 +7,34 @@ using UnityEngine.UI;
 
 namespace CapybaraRebuild
 {
+    /// <summary>将角色动画的当前帧绘制为 Unity UI 网格。</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class ActorAnimationGraphic : MaskableGraphic
     {
+        /// <summary>界面特效绘制时的缩放倍率。</summary>
         [SerializeField] private float uiEffectScale=1;
+        /// <summary>供预制体或调用方调整的特效缩放。</summary>
         internal float UiEffectScale => uiEffectScale;
 
+        /// <summary>指定敌方骨架使用的皮肤和攻击动画。</summary>
         [Serializable]
         private sealed class EnemyRigSettings
         {
+            /// <summary>敌方模型使用的皮肤与攻击动作。</summary>
             public string skin=null, attack=null;
         }
 
+        /// <summary>保存一帧动画提交给 UI 的顶点和三角形。</summary>
         internal sealed class Frame
         {
+            /// <summary>单帧动画的网格顶点。</summary>
             public readonly UIVertex[] vertices;
+            /// <summary>对应单帧顶点的三角形索引。</summary>
             public readonly int[] indices;
 
+            /// <summary>保存单帧角色网格的顶点与索引。</summary>
+            /// <param name="vertices">构成网格的顶点缓冲。</param>
+            /// <param name="indices">构成网格的索引缓冲。</param>
             public Frame(UIVertex[] vertices,int[] indices)
             {
                 this.vertices=vertices;
@@ -31,35 +42,57 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>保存一个动画片段的播放时间及采样帧。</summary>
         private sealed class Clip
         {
+            /// <summary>动画片段时长和动作提示时间。</summary>
             public float duration, cue;
+            /// <summary>片段按播放顺序排列的帧数据。</summary>
             public Frame[] frames;
         }
 
+        /// <summary>可供多个动画图形复用的角色片段、图集与布局数据。</summary>
         private sealed class Rig
         {
+            /// <summary>模型的水平中心、地面基准及显示范围。</summary>
             public float center, ground, width, height;
+            /// <summary>角色动画使用的图集。</summary>
             public Texture2D atlas;
+            /// <summary>按名字查找的动画片段。</summary>
             public readonly Dictionary<string,Clip> clips=new Dictionary<string,Clip>(StringComparer.Ordinal);
         }
 
+        /// <summary>已解析的角色动画数据缓存。</summary>
         private static readonly Dictionary<string,Rig> Cache=new Dictionary<string,Rig>(StringComparer.Ordinal);
+        /// <summary>当前图形绑定的角色数据。</summary>
         private Rig rig;
+        /// <summary>当前绘制的动画帧。</summary>
         private Frame frame;
+        /// <summary>当前采样的动画片段。</summary>
         private string currentClip;
+        /// <summary>是否水平翻转画面。</summary>
         private bool mirror;
+        /// <summary>将模型坐标映射到界面的比例。</summary>
         private float layoutScale;
+        /// <summary>绘制当前特效使用的材质。</summary>
         private Material effectMaterial;
+        /// <summary>当前使用的实时骨骼姿态源。</summary>
         private SpinePoseSource live;
+        /// <summary>当前动作的采样时间。</summary>
         private float currentTime=-1;
 
+        /// <summary>提供给 UI 渲染器的主纹理。</summary>
         public override Texture mainTexture => rig?.atlas ?? base.mainTexture;
 
+        /// <summary>原始模型的宽高比。</summary>
         internal float SourceAspect => rig.width/rig.height;
 
+        /// <summary>根据敌人模型标识定位骨骼资源。</summary>
+        /// <param name="modelId">模型配置标识。</param>
         private static string EnemyRigPath(int modelId) => $"EnemyRigs/{modelId}/";
 
+        /// <summary>枚举角色动画使用的资源地址。</summary>
+        /// <param name="model">当前展示使用的模型。</param>
         internal static IEnumerable<string> ActorAssetAddresses(string model)
         {
             string path = $"SpineActors/{model}/";
@@ -69,6 +102,8 @@ namespace CapybaraRebuild
             yield return path + "Skeleton";
         }
 
+        /// <summary>枚举指定敌方模型需要加载的美术资源。</summary>
+        /// <param name="modelId">模型配置标识。</param>
         internal static IEnumerable<string> EnemyAssetAddresses(int modelId)
         {
             if (modelId == 220081)
@@ -86,6 +121,8 @@ namespace CapybaraRebuild
             yield return path + "Skeleton";
         }
 
+        /// <summary>根据敌人模型准备动画图形。</summary>
+        /// <param name="modelId">模型配置标识。</param>
         internal bool LoadEnemy(int modelId)
         {
             // Keep the original mage's sampled cast cue and fallback rig.
@@ -117,6 +154,8 @@ namespace CapybaraRebuild
             return false;
         }
 
+        /// <summary>加载角色动画的显示数据。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
         internal bool Load(string name)
         {
             if(name!="Hero" && name!="Mage") return false;
@@ -145,6 +184,8 @@ namespace CapybaraRebuild
             return true;
         }
 
+        /// <summary>加载场景中播放的特效。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
         internal bool LoadEffect(string name)
         {
             string path="SpineActors/"+name+"/";
@@ -168,6 +209,12 @@ namespace CapybaraRebuild
             return false;
         }
 
+        /// <summary>加载界面上播放的特效。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
+        /// <param name="opening">是否使用开场流程。</param>
+        /// <param name="loop">动画是否循环播放。</param>
+        /// <param name="scale">相对于基准大小的缩放。</param>
+        /// <param name="skin">需要选择的骨骼皮肤。</param>
         internal bool LoadUiEffect(string name,string opening,string loop,float scale,string skin=null)
         {
             string path="SpineActors/"+name+"/";
@@ -193,18 +240,29 @@ namespace CapybaraRebuild
             return false;
         }
 
+        /// <summary>释放此图形实例持有的动画资源。</summary>
         protected override void OnDestroy()
         {
             if(effectMaterial!=null) Destroy(effectMaterial);
             base.OnDestroy();
         }
 
+        /// <summary>检查骨骼中是否具有指定名称的动画。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
         internal bool HasClip(string name) => live.HasClip(name);
 
+        /// <summary>查询指定动画片段的播放时长。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
         internal float Duration(string name) => live.Duration(name);
 
+        /// <summary>获取动画内与动作同步的提示时刻。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
         internal float Cue(string name) => rig.clips.TryGetValue(name,out var clip)?clip.cue:-1;
 
+        /// <summary>更新图形使用的动作与采样时间。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
+        /// <param name="time">当前动作的采样时间。</param>
+        /// <param name="loop">动画是否循环播放。</param>
         internal void SetPose(string name,float time,bool loop)
         {
             float duration=Duration(name);
@@ -216,6 +274,8 @@ namespace CapybaraRebuild
             SetVerticesDirty();
         }
 
+        /// <summary>将当前姿态的顶点和三角形提交给 UI 网格。</summary>
+        /// <param name="mesh">承载绘制结果的网格。</param>
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
@@ -236,6 +296,9 @@ namespace CapybaraRebuild
                 mesh.AddTriangle(frame.indices[i],frame.indices[i+1],frame.indices[i+2]);
         }
 
+        /// <summary>读取角色动画的显示数据。</summary>
+        /// <param name="bytes">输入的二进制内容。</param>
+        /// <param name="atlas">显示资源所在的图集。</param>
         private static Rig Read(byte[] bytes,Texture2D atlas)
         {
             try

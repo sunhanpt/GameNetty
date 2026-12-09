@@ -4,11 +4,15 @@ using UnityEngine.UI;
 
 namespace CapybaraRebuild
 {
+    /// <summary>在文字网格上生成轮廓，供预制体中的文字组件使用。</summary>
     [RequireComponent(typeof(Text))]
     internal sealed class GameTextOutline : Shadow
     {
+        /// <summary>需要生成轮廓的文字控件。</summary>
         private Text caption;
 
+        /// <summary>为文字网格添加轮廓顶点。</summary>
+        /// <param name="mesh">承载绘制结果的网格。</param>
         public override void ModifyMesh(VertexHelper mesh)
         {
             if (!IsActive() || mesh.currentVertCount == 0) return;
@@ -32,6 +36,7 @@ namespace CapybaraRebuild
                 if (maxLayers < 1) return;
                 layers = Mathf.Min(layers, maxLayers);
                 int start = 0;
+                // 将文字顶点复制到指定偏移位置以组成描边。
                 void Copy(float x, float y)
                 {
                     int end = vertices.Count;

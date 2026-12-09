@@ -10,24 +10,44 @@ namespace CapybaraRebuild
     /// <summary>将冒险状态和战报投射到场景中的地图、角色、木筏与特效节点。</summary>
     internal sealed partial class WorldView
     {
+        /// <summary>世界表现的父容器。</summary>
         private readonly RectTransform root;
+        /// <summary>场景飘字与标签使用的字体。</summary>
         private readonly Font font;
+        /// <summary>天空层。</summary>
         private readonly RawImage sky;
+        /// <summary>云层节点。</summary>
         private readonly RawImage[] clouds;
+        /// <summary>场景的背景容器。</summary>
         private readonly Image backdrop;
+        /// <summary>由远到近的视差图层。</summary>
         private readonly RawImage[] far, middle, ground;
+        /// <summary>地图未覆盖地面着色时使用的默认值。</summary>
         private readonly Color defaultGroundTint;
+        /// <summary>海面场景前景层。</summary>
         private readonly RawImage seaForeground;
+        /// <summary>战斗区域的场景层。</summary>
         private readonly RectTransform arena;
+        /// <summary>当前战斗区域的资源标识。</summary>
         private int arenaId;
+        /// <summary>离线地貌的远景与路边装饰层。</summary>
         private readonly RawImage offlineDistant, offlineRoadside;
+        /// <summary>离线地貌的路面层。</summary>
         private readonly Image offlineRoad;
+        /// <summary>当前展示的地图配置。</summary>
         private ChapterMap map;
+        /// <summary>当前地图持有的纹理。</summary>
         private readonly Dictionary<int,Texture2D> mapTextures=new Dictionary<int,Texture2D>();
+        /// <summary>城镇地貌使用的地图标识。</summary>
         private const int WindyTownMap=2008;
+        /// <summary>林地地貌使用的地图标识。</summary>
         private const int WhisperWoodlandMap=2009;
+        /// <summary>日间海面使用的地图标识。</summary>
         private const int DaytimeSeaMap=1001;
+        /// <summary>当前地貌的资源标识。</summary>
         private int LandscapeId => ResolveLandscapeId(map);
+        /// <summary>根据地图定义选择地貌资源。</summary>
+        /// <param name="value">当前操作需要读取或应用的值。</param>
         private static int ResolveLandscapeId(ChapterMap value) => value?.id switch
         {
             72008 => WindyTownMap,
@@ -36,88 +56,155 @@ namespace CapybaraRebuild
             _ => value?.id ?? 0
         };
         // Upper road edge measured in the original 1080-wide middle tiles.
+        /// <summary>城镇与林地路面的上边界。</summary>
         private const float TownRoadTop=694f, WoodlandRoadTop=994f;
+        /// <summary>城镇中景布局参数。</summary>
         private static readonly int[] TownMiddle={20821,20822,20823};
+        /// <summary>城镇地面布局参数。</summary>
         private static readonly int[] TownGround={12,14,13};
+        /// <summary>营地显示、营地景物待加载、旅途地图与接敌待处理标记。</summary>
         private bool campView, campSceneryPending, journeyMap, approachPending;
+        /// <summary>角色和特效各自的绘制层。</summary>
         private readonly RectTransform actorLayer, effects;
+        /// <summary>接敌冲刺使用的拖尾图形。</summary>
         private readonly RawImage[] encounterRibbons;
+        /// <summary>绘制冲刺拖尾与尘土使用的笔刷。</summary>
         private Texture2D encounterRibbonBrush, encounterDustBrush;
+        /// <summary>当前场景内的敌方角色实例。</summary>
         private readonly List<Actor> enemies=new List<Actor>();
+        /// <summary>仍需逐帧推进的粒子。</summary>
         private readonly List<Particle> particles=new List<Particle>();
+        /// <summary>场景复用的纹理。</summary>
         private readonly Dictionary<string,Texture2D> textures=new Dictionary<string,Texture2D>();
+        /// <summary>胶囊形状的图像资源。</summary>
         private Sprite pill;
+        /// <summary>主角、宠物及场景道具的显示实例。</summary>
         private Actor hero,pet,prop;
+        /// <summary>当前事件的场景道具节点。</summary>
         private RectTransform journeyProp;
+        /// <summary>该道具使用的旅途模型配置。</summary>
         private JourneyModel journeyPropModel;
+        /// <summary>道具定位使用的视口参数。</summary>
         private Vector2 journeyPropViewport;
+        /// <summary>道具是否使用水上布局。</summary>
         private bool journeyPropAtSea;
+        /// <summary>本轮置顶的攻击者及恢复绘制顺序所需的位置。</summary>
         private Transform foregroundAttacker,attackerNextSibling;
+        /// <summary>场景演出时钟、步行动画进度与累计行进量。</summary>
         private float time, walk=-1, travel;
+        /// <summary>冲刺已用时间与接敌进度。</summary>
         private float dashElapsed=-1, encounterProgress=1;
+        /// <summary>下一次冲刺尘土的触发位置。</summary>
         private int nextDashPuff;
+        /// <summary>冲刺演出中发射尘土的时间点。</summary>
         private static readonly float[] DashPuffTimes={.055f,.14f,.23f,.34f,.49f};
+        /// <summary>开战提示节点。</summary>
         private ActorAnimationGraphic fightBanner;
+        /// <summary>开战演出已用时间。</summary>
         private float fightElapsed;
+        /// <summary>冰锥特效的结束时刻。</summary>
         private float icicleEndsAt;
+        /// <summary>当前是否有遇敌开场演出。</summary>
         public bool HasEncounterIntro => approachPending;
+        /// <summary>当前是否处于接敌移动阶段。</summary>
         public bool IsEncounterApproaching => dashElapsed>=0;
+        /// <summary>当前场景是否采用水上旅程布局。</summary>
         public bool IsSeaJourney => journeyMap && UsesSeaRafts;
+        /// <summary>当前旅途行进的表现进度。</summary>
         public float JourneyProgress => Mathf.Clamp01(walk/.62f);
+        /// <summary>允许再次显示技能名称的时刻。</summary>
         private float showSkillNameAfter;
+        /// <summary>攻击位移动画参数。</summary>
         private const float StrikeMotion = .33f;
+        /// <summary>投射物的飞行表现参数。</summary>
         private const float ProjectileTravel = .20f;
+        /// <summary>章节视口的参考高度。</summary>
         private const float ChapterCameraHeight = 18.2f;
+        /// <summary>旅途中角色脚底的纵向基准。</summary>
         private const float TrailFootY=.662f;
         // Player_KaPiBaLa: Point_Head + Point_HeadTop, measured from Point_Foot.
+        /// <summary>飞刀施放时的起始偏移。</summary>
         private static readonly Vector2 KnifeCastOffset=new Vector2(.025f,2.342f);
         // Bullet_BingCi's normalized texture-sheet animation advances quickly during emergence.
+        /// <summary>冰锥序列帧的进度映射。</summary>
         private static readonly AnimationCurve IcicleFrameCurve=new AnimationCurve(
             new Keyframe(0,0,0,1.745576f),
             new Keyframe(.2458914f,.4292221f,1.745576f,.4787044f),
             new Keyframe(.5294451f,.5649605f,.4787044f,.9245244f),
             new Keyframe(1,1,.9245244f,1));
+        /// <summary>用于着色绘制的白色资源。</summary>
         private readonly Color white=Tint(0xFFF1D4);
 
+        /// <summary>世界视图中单个角色的绘制节点、站位和动作播放状态。</summary>
         private sealed class Actor
         {
+            /// <summary>角色容器、主体图形与生命条底板。</summary>
             public RectTransform root, image, lifeTrack;
+            /// <summary>生命与怒气的显示条。</summary>
             public Image bar, rage;
+            /// <summary>显示角色生命数值的文字控件。</summary>
             public Text life;
+            /// <summary>角色受击等临时着色结束后恢复的颜色。</summary>
             public Color baseColor=Color.white;
+            /// <summary>角色的美术显示对象。</summary>
             public Graphic art;
+            /// <summary>驱动角色动作的图形组件。</summary>
             public ActorAnimationGraphic animation;
+            /// <summary>角色在场景中的逻辑显示位置。</summary>
             public Vector2 position;
+            /// <summary>受击、闪避与动作状态，以及角色布局宽高。</summary>
             public float hit=-1, dodge=-1, motion=-1, width, height;
+            /// <summary>攻击动作采用的触及距离。</summary>
             public Vector2 reach;
+            /// <summary>攻击片段时长、起始、归位时机和移动总时长。</summary>
             public float attackDuration, attackStart, returnAt, motionDuration;
+            /// <summary>当前攻击使用的姿态。</summary>
             public string attackPose="attack";
+            /// <summary>施法者与远程攻击表现标记。</summary>
             public bool caster, ranged;
+            /// <summary>近战接触位置的模型偏移。</summary>
             public float meleeOffset=1.8f;
+            /// <summary>当前生命与生命上限。</summary>
             public int hp,max;
         }
 
+        /// <summary>保存单个场景粒子的轨迹、寿命与图像播放状态。</summary>
         private sealed class Particle
         {
+            /// <summary>粒子在特效层中的布局节点。</summary>
             public RectTransform rect;
+            /// <summary>粒子当前位置与速度。</summary>
             public Vector2 point, velocity;
+            /// <summary>粒子已存活时间与总寿命。</summary>
             public float age, life;
+            /// <summary>粒子的 UI 绘制组件。</summary>
             public Graphic graphic;
+            /// <summary>粒子初始颜色。</summary>
             public Color color;
+            /// <summary>显示序列帧纹理的 RawImage，通过 UV 区域选择当前帧。</summary>
             public RawImage sheet;
+            /// <summary>序列帧随时间的进度曲线。</summary>
             public AnimationCurve frameOverTime;
+            /// <summary>序列图集的列数、行数与有效帧数。</summary>
             public int columns, rows, frames;
+            /// <summary>初始旋转、自转速度与尺寸变化参数。</summary>
             public float rotation, spin, grow;
+            /// <summary>粒子是否属于接敌冲刺尘土。</summary>
             public bool encounterDust;
+            /// <summary>粒子透明度随生命周期变化的参数。</summary>
             public bool fade=true;
         }
 
+        /// <summary>创建旅程场景的展示状态并绑定其容器。</summary>
+        /// <param name="canvas">承载当前显示内容的画布。</param>
+        /// <param name="font">文字使用的字体。</param>
         public WorldView(RectTransform canvas,Font font)
         {
             this.font=font;
             root=LoadView("World",canvas);
             var frame=UiChild(root,"Frame");
             backdrop=frame.GetComponent<Image>();
+            // 从世界预制体取得指定路径的 RawImage 图层。
             RawImage Layer(string name) => UiChild(frame,name).GetComponent<RawImage>();
             sky=Layer("Distant/Sky");
             far=new[]{Layer("Distant/Far 1"),Layer("Distant/Far 2")};
@@ -147,6 +234,8 @@ namespace CapybaraRebuild
             encounterRibbons=new[]{Layer("Effects/Encounter speed ribbon"),Layer("Effects/Encounter speed highlight")};
         }
 
+        /// <summary>按资源名取得场景显示使用的纹理。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
         public Texture2D Texture(string name)
         {
             if(!textures.TryGetValue(name,out var value) || value==null)
@@ -158,6 +247,7 @@ namespace CapybaraRebuild
             return value;
         }
 
+        /// <summary>获取胶囊形状的界面图像。</summary>
         internal Sprite PillSprite()
         {
             if(pill!=null) return pill;
@@ -165,6 +255,8 @@ namespace CapybaraRebuild
             return pill;
         }
 
+        /// <summary>读取当前地图对应的图层纹理。</summary>
+        /// <param name="id">目标条目的标识。</param>
         private Texture2D MapTexture(int id)
         {
             if(!mapTextures.TryGetValue(id,out var texture))
@@ -175,6 +267,8 @@ namespace CapybaraRebuild
             return texture;
         }
 
+        /// <summary>根据地图配置更新背景、道路与场景元素。</summary>
+        /// <param name="value">当前操作需要读取或应用的值。</param>
         private void SetMap(ChapterMap value)
         {
             if(map?.id!=value?.id || map?.hasArt!=value?.hasArt)
@@ -200,6 +294,8 @@ namespace CapybaraRebuild
             foreach(var tile in secondGround) tile.color=groundTint;
         }
 
+        /// <summary>配置离线地貌的远景和路边层。</summary>
+        /// <param name="value">当前操作需要读取或应用的值。</param>
         private void ConfigureOfflineScenery(ChapterMap value)
         {
             UnityEngine.Object.Destroy(offlineDistant.texture);
@@ -218,6 +314,8 @@ namespace CapybaraRebuild
                 foreach(var tile in layer) tile.enabled=false;
         }
 
+        /// <summary>切换战斗场景背景。</summary>
+        /// <param name="id">目标条目的标识。</param>
         private void SetArena(int id)
         {
             if(id==arenaId) return;
@@ -238,6 +336,8 @@ namespace CapybaraRebuild
         }
 
         // Local transforms and sprite pivots of the two scenery renderers in each art-map prefab.
+        /// <summary>取得当前战斗区域的布局参数。</summary>
+        /// <param name="id">目标条目的标识。</param>
         private static (string Stem, float BackX, float BackY, float FrontY, float ScaleX, float BackScaleY, float FrontScaleY)
             GetArenaLayout(int id) => id switch
             {
@@ -252,6 +352,13 @@ namespace CapybaraRebuild
                 _=>throw new InvalidOperationException("Unknown art map "+id)
             };
 
+        /// <summary>按战斗区域的布局定位背景层。</summary>
+        /// <param name="key">用于定位条目的键。</param>
+        /// <param name="x">横向位置或偏移。</param>
+        /// <param name="y">纵向位置或偏移。</param>
+        /// <param name="scaleX">水平方向的缩放。</param>
+        /// <param name="scaleY">垂直方向的缩放。</param>
+        /// <param name="pivotY">轴心在纵向的位置。</param>
         private void PlaceArenaLayer(string key,float x,float y,float scaleX,float scaleY,float pivotY)
         {
             var art=Texture("Map/"+key);
@@ -266,6 +373,13 @@ namespace CapybaraRebuild
             rect.anchoredPosition=new Vector2(x,y)*unitsToCanvas;
         }
 
+        /// <summary>根据行进距离移动视差图层。</summary>
+        /// <param name="tiles">组成图层的平铺块集合。</param>
+        /// <param name="ids">需要处理的配置或资源标识集合。</param>
+        /// <param name="position">目标在本坐标系或序列中的位置。</param>
+        /// <param name="top">布局的上侧边界。</param>
+        /// <param name="tileWidth">每个平铺块的显示宽度。</param>
+        /// <param name="layerHeight">当前显示层的布局高度。</param>
         private void ScrollLayer(RawImage[] tiles,int[] ids,float position,float top,float tileWidth,float layerHeight=0)
         {
             if(tileWidth<=0) return;
@@ -289,6 +403,8 @@ namespace CapybaraRebuild
         }
 
         /// <summary>按当前章节、阶段和敌人阵容更新场景；换波时使用新一波敌人的表现状态。</summary>
+        /// <param name="game">当前使用的冒险逻辑实例。</param>
+        /// <param name="newWave">是否开始新一波敌人。</param>
         public void Refresh(Adventure game,bool newWave=false)
         {
             EndAction();
@@ -399,6 +515,9 @@ namespace CapybaraRebuild
             Animate(0,game?.Phase??Phase.Camp,paused:false,battlePrompt:game?.IsBattlePrompt==true);
         }
 
+        /// <summary>展示当前事件关联的模型。</summary>
+        /// <param name="model">当前展示使用的模型。</param>
+        /// <param name="layout">界面或场景层采用的布局。</param>
         private void DrawJourneyModel(JourneyModel model,JourneyEventModels layout)
         {
             bool sea=layout.UsesSeaOffsets(map?.id??0) || LandscapeId==DaytimeSeaMap;
@@ -433,6 +552,7 @@ namespace CapybaraRebuild
             LayoutJourneyProp();
         }
 
+        /// <summary>根据场景视口定位旅途事件道具。</summary>
         private void LayoutJourneyProp()
         {
             if(journeyProp==null) return;
@@ -456,9 +576,12 @@ namespace CapybaraRebuild
             if(bottom>=0) journeyProp.SetAsFirstSibling();
         }
 
+        /// <summary>计算章节场景使用的显示比例。</summary>
+        /// <param name="viewport">布局使用的可见区域。</param>
         private static float ChapterWorldScale(Vector2 viewport) =>
             Mathf.Min(viewport.x/(ChapterCameraHeight*9f/16f),viewport.y/ChapterCameraHeight);
 
+        /// <summary>绘制钓鱼事件的浮标。</summary>
         private void DrawFishingFloat()
         {
             var ripple=MountPart(actorLayer, "WorldView/DrawFishingFloat/ripple").GetComponent<Image>();
@@ -471,6 +594,14 @@ namespace CapybaraRebuild
             tip.sprite=marker.sprite;
         }
 
+        /// <summary>实例化场景展示使用的对象。</summary>
+        /// <param name="art">本次展示引用的美术资源。</param>
+        /// <param name="point">计算或绘制的位置。</param>
+        /// <param name="width">目标区域的宽度。</param>
+        /// <param name="label">显示标签或文字控件。</param>
+        /// <param name="showLife">是否显示生命条。</param>
+        /// <param name="modelId">模型配置标识。</param>
+        /// <param name="allowFallback">是否允许在首选资源缺失时使用备用项。</param>
         private Actor Create(string art,Vector2 point,float width,string label=null,bool showLife=false,int modelId=0,bool allowFallback=true)
         {
             var rt=NewRect(label??art,actorLayer,(point.x,point.y,point.x,point.y));
@@ -521,12 +652,16 @@ namespace CapybaraRebuild
             return actor;
         }
 
+        /// <summary>开始角色和背景的行进表现。</summary>
+        /// <param name="seed">用于复现随机序列的种子。</param>
+        /// <param name="nextDay">即将进入的旅途天数。</param>
         public void BeginWalk(int seed,int nextDay)
         {
             walk=0;
             if(IsSeaJourney && LandscapeId==DaytimeSeaMap) SetSeaTime(seed,nextDay);
         }
 
+        /// <summary>启动接敌演出并记录初始位置。</summary>
         public float BeginEncounterApproach()
         {
             if(!approachPending || hero==null) return 0;
@@ -536,6 +671,7 @@ namespace CapybaraRebuild
             return UsesSeaRafts?SeaRaftMotion.Duration:BattleMotion.EncounterDuration;
         }
 
+        /// <summary>播放战斗开始提示。</summary>
         public float PlayFightBanner()
         {
             var node=MountPart(effects, "WorldView/PlayFightBanner/Fight Spine");
@@ -550,11 +686,14 @@ namespace CapybaraRebuild
             return fightBanner.Duration("effect");
         }
 
+        /// <summary>设置战斗状态条的可见性。</summary>
+        /// <param name="show">是否显示对应元素。</param>
         public void ShowBattleBars(bool show=true)
         {
             SetVisible(hero);
             foreach(var enemy in enemies) SetVisible(enemy);
 
+            // 仅切换该角色的状态条节点，角色模型继续显示。
             void SetVisible(Actor actor)
             {
                 if(actor?.lifeTrack==null) return;
@@ -564,18 +703,28 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>按当前怒气值刷新表现。</summary>
+        /// <param name="fill">需要更新填充量的图形。</param>
         public void UpdateRage(float fill)
         {
             if(hero?.rage!=null) hero.rage.fillAmount=fill;
         }
 
+        /// <summary>当前世界视口的宽度。</summary>
         private float ViewportWidth => root.rect.width>0?root.rect.width:604;
 
+        /// <summary>当前视口使用的角色缩放。</summary>
         private float ActorScale => Mathf.Clamp(ViewportWidth/1000f,.55f,1.18f);
 
+        /// <summary>计算双方模型接近时需要保留的距离。</summary>
+        /// <param name="left">布局的左侧边界。</param>
+        /// <param name="right">用于计算相对位置的另一方角色。</param>
         private float BodyClearance(Actor left,Actor right) =>
             (left.width+right.width)*.31f*ActorScale/ViewportWidth+BattleSpacing.BodyGap;
 
+        /// <summary>根据双方站位计算攻击者的动作目标。</summary>
+        /// <param name="source">发起本次动作的角色显示实例。</param>
+        /// <param name="target">承受本次动作的角色显示实例。</param>
         private float AttackPosition(Actor source,Actor target)
         {
             // The original melee offset is a centre-to-centre distance in scene units.
@@ -585,6 +734,9 @@ namespace CapybaraRebuild
             return ClearPosition(source,x);
         }
 
+        /// <summary>将角色位置限制在不会与障碍重叠的范围。</summary>
+        /// <param name="source">发起本次动作的角色显示实例。</param>
+        /// <param name="x">横向位置或偏移。</param>
         private float ClearPosition(Actor source,float x)
         {
             float start=source.position.x;
@@ -594,6 +746,7 @@ namespace CapybaraRebuild
             foreach(var enemy in enemies) x=StopAt(enemy,x);
             return x;
 
+            // position 是沿移动方向的候选终点；只为仍存活且可见的 blocker 留出身位。
             float StopAt(Actor blocker,float position)
             {
                 if(blocker==null || blocker==source || !blocker.root.gameObject.activeSelf ||
@@ -602,6 +755,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>推进接敌进度并同步场景元素的位置。</summary>
+        /// <param name="dt">距上次更新的时间，单位为秒。</param>
         private void AdvanceEncounter(float dt)
         {
             if(dashElapsed<0 || dt<=0) return;
@@ -622,6 +777,7 @@ namespace CapybaraRebuild
             if(dashElapsed>=BattleMotion.EncounterDuration) dashElapsed=-1;
         }
 
+        /// <summary>更新冲刺时的拖尾图形。</summary>
         private void DrawDashRibbons()
         {
             bool visible=dashElapsed>=0 && !UsesSeaRafts;
@@ -642,6 +798,9 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>在冲刺位置产生尘土粒子。</summary>
+        /// <param name="elapsed">当前阶段已经过的时间。</param>
+        /// <param name="braking">减速阶段所用参数。</param>
         private void EmitDashDust(float elapsed,bool braking)
         {
             if(encounterDustBrush==null) encounterDustBrush=MakeDashBrush(false);
@@ -659,6 +818,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>创建冲刺笔触使用的纹理。</summary>
+        /// <param name="ribbon">需要更新的冲刺拖尾。</param>
         private static Texture2D MakeDashBrush(bool ribbon)
         {
             int width=ribbon?64:32, height=16;
@@ -680,6 +841,13 @@ namespace CapybaraRebuild
             return texture;
         }
 
+        /// <summary>加入一段冲刺速度线。</summary>
+        /// <param name="center">计算或布局使用的中心。</param>
+        /// <param name="size">目标元素的尺寸。</param>
+        /// <param name="angle">布局或运动使用的角度。</param>
+        /// <param name="tint">叠加到图像或顶点的颜色。</param>
+        /// <param name="life">粒子或特效的存活时间。</param>
+        /// <param name="velocity">粒子或对象的移动速度。</param>
         private void AddStreak(Vector2 center,Vector2 size,float angle,Color tint,float life,Vector2 velocity)
         {
             var rect=Panel(effects,tint,(center.x,center.y,center.x,center.y));
@@ -689,6 +857,8 @@ namespace CapybaraRebuild
                 color=tint,life=life});
         }
 
+        /// <summary>按战斗编号定位场景中的角色。</summary>
+        /// <param name="slot">装备、角色或界面元素的槽位。</param>
         private Actor Combatant(int slot)
         {
             if(slot==CombatAction.Hero || slot==CombatAction.Artifact) return hero;
@@ -696,6 +866,9 @@ namespace CapybaraRebuild
             return slot>=0 && slot<enemies.Count?enemies[slot]:null;
         }
 
+        /// <summary>在演出期间调整攻击者的显示顺序。</summary>
+        /// <param name="source">发起本次动作的角色显示实例。</param>
+        /// <param name="target">承受本次动作的角色显示实例。</param>
         private void BringAttackerForward(Actor source,Actor target)
         {
             if(source==null || target==null || source==target || !source.root.gameObject.activeSelf) return;
@@ -706,6 +879,7 @@ namespace CapybaraRebuild
             foregroundAttacker.SetAsLastSibling();
         }
 
+        /// <summary>结束该次攻击表现并恢复角色状态。</summary>
         public void EndAction()
         {
             if(foregroundAttacker!=null && attackerNextSibling!=null)
@@ -713,6 +887,9 @@ namespace CapybaraRebuild
             foregroundAttacker=attackerNextSibling=null;
         }
 
+        /// <summary>根据回合动作开始对应角色的演出。</summary>
+        /// <param name="action">本次要处理的动作。</param>
+        /// <param name="skillName">用于展示的技能名称。</param>
         public float BeginAction(CombatAction action,string skillName=null)
         {
             if(action.Kind==CombatActionKind.SkillStrike)
@@ -786,6 +963,8 @@ namespace CapybaraRebuild
             return source.attackStart+(source==hero?BattleMotion.SwordImpact:source.attackDuration*.42f);
         }
 
+        /// <summary>在动作的发射时机生成投射物。</summary>
+        /// <param name="action">本次要处理的动作。</param>
         public float LaunchActionProjectile(CombatAction action)
         {
             if(action.Kind==CombatActionKind.SkillStrike)
@@ -800,6 +979,9 @@ namespace CapybaraRebuild
             return ProjectileTravel;
         }
 
+        /// <summary>计算动作演出结束前的收尾时间。</summary>
+        /// <param name="action">本次要处理的动作。</param>
+        /// <param name="beforeImpact">是否处在命中之前的演出阶段。</param>
         public float ActionRecovery(CombatAction action,float beforeImpact)
         {
             if(action.Kind==CombatActionKind.SkillStatus) return .07f;
@@ -809,6 +991,7 @@ namespace CapybaraRebuild
             return Mathf.Max(.21f,(source?.motionDuration??0)-beforeImpact);
         }
 
+        /// <summary>离开战斗前等待演出收尾的时间。</summary>
         public float BattleExitRecovery
         {
             get
@@ -819,11 +1002,15 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>查询死亡演出剩余时间。</summary>
+        /// <param name="actor">参与此次演出的角色。</param>
         private static float RemainingDeath(Actor actor) =>
             actor?.animation!=null && actor.hp==0 && actor.max>0 && actor.hit>=0
                 ? Mathf.Max(0,actor.animation.Duration("down")-actor.hit)
                 : 0;
 
+        /// <summary>将战报里的动作映射为受击、飘字或技能效果。</summary>
+        /// <param name="action">本次要处理的动作。</param>
         public void ShowAction(CombatAction action)
         {
             var target=Combatant(action.Target);
@@ -887,6 +1074,9 @@ namespace CapybaraRebuild
             else ShowSkillEffect(effect,target.position);
         }
 
+        /// <summary>从施放位置向目标播放投射物。</summary>
+        /// <param name="source">发起本次动作的角色显示实例。</param>
+        /// <param name="target">承受本次动作的角色显示实例。</param>
         private void FireProjectile(Actor source,Actor target)
         {
             var from=source.position+new Vector2(0,.082f);
@@ -905,6 +1095,8 @@ namespace CapybaraRebuild
                 life=ProjectileTravel,graphic=image,color=Color.white});
         }
 
+        /// <summary>根据技能类型选择并发射特效。</summary>
+        /// <param name="action">本次要处理的动作。</param>
         private float LaunchSkillProjectile(CombatAction action)
         {
             var target=Combatant(action.Target);
@@ -951,6 +1143,9 @@ namespace CapybaraRebuild
             return ProjectileTravel;
         }
 
+        /// <summary>将目标位置转换到特效层坐标。</summary>
+        /// <param name="owner">弹窗或部件所属的界面节点。</param>
+        /// <param name="offset">相对于基准位置的偏移。</param>
         private Vector2 PointInEffects(RectTransform owner,Vector2 offset)
         {
             var local=effects.InverseTransformPoint(owner.TransformPoint(offset));
@@ -958,6 +1153,8 @@ namespace CapybaraRebuild
             return new Vector2((local.x-bounds.xMin)/bounds.width,(local.y-bounds.yMin)/bounds.height);
         }
 
+        /// <summary>播放飞刀技能的发射入口特效。</summary>
+        /// <param name="caster">施放动作的角色。</param>
         private void ShowKnifePortal(Actor caster)
         {
             var texture=Texture("KnifePortal");
@@ -974,6 +1171,8 @@ namespace CapybaraRebuild
             particles.Add(new Particle{rect=rect,point=foot,life=.45f,graphic=image,color=Color.white,grow=.14f});
         }
 
+        /// <summary>播放冰锥下落效果。</summary>
+        /// <param name="target">承受本次动作的角色显示实例。</param>
         private void ShowIcicle(Actor target)
         {
             var texture=Texture("CombatEffects/Ice");
@@ -995,6 +1194,8 @@ namespace CapybaraRebuild
             icicleEndsAt=time+particle.life;
         }
 
+        /// <summary>在命中位置播放冰锥落点特效。</summary>
+        /// <param name="target">承受本次动作的角色显示实例。</param>
         private void ShowIcicleImpact(Actor target)
         {
             var texture=Texture("Spark");
@@ -1011,6 +1212,9 @@ namespace CapybaraRebuild
                 color=image.color,grow=.18f});
         }
 
+        /// <summary>按战报记录的效果类型调度技能表现。</summary>
+        /// <param name="effect">本次动作关联的效果。</param>
+        /// <param name="target">特效要到达的位置。</param>
         private void ShowSkillEffect(CombatEffect effect,Vector2 target)
         {
             var center=target+new Vector2(0,.06f);
@@ -1042,6 +1246,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>在目标位置生成闪电演出。</summary>
+        /// <param name="end">当前阶段的终点。</param>
         private void AddLightning(Vector2 end)
         {
             var start=end+new Vector2(.065f,.34f);
@@ -1051,6 +1257,7 @@ namespace CapybaraRebuild
             Bolt(middle,bend);
             Bolt(bend,end);
 
+            // a 和 b 是特效层内的归一化端点，先按视口宽高换算像素距离，再计算线段的朝向。
             void Bolt(Vector2 a,Vector2 b)
             {
                 var delta=Vector2.Scale(b-a,root.rect.size);
@@ -1060,6 +1267,19 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>将一个特效加入逐帧更新队列。</summary>
+        /// <param name="key">用于定位条目的键。</param>
+        /// <param name="point">计算或绘制的位置。</param>
+        /// <param name="dimensions">参照的布局尺寸。</param>
+        /// <param name="life">粒子或特效的存活时间。</param>
+        /// <param name="tint">叠加到图像或顶点的颜色。</param>
+        /// <param name="velocity">粒子或对象的移动速度。</param>
+        /// <param name="columns">图集或布局的列数。</param>
+        /// <param name="rows">图集或布局的行数。</param>
+        /// <param name="rotation">初始旋转角度。</param>
+        /// <param name="spin">粒子的自转参数。</param>
+        /// <param name="grow">粒子尺寸随时间的变化参数。</param>
+        /// <param name="frameCount">有效帧数。</param>
         private void AddEffect(string key,Vector2 point,Vector2 dimensions,float life,Color tint,Vector2 velocity,
             int columns=1,int rows=1,float rotation=0,float spin=0,float grow=0,int frameCount=0)
         {
@@ -1076,6 +1296,9 @@ namespace CapybaraRebuild
             particles.Add(particle);
         }
 
+        /// <summary>更新序列帧特效使用的纹理区域。</summary>
+        /// <param name="particle">当前处理的粒子。</param>
+        /// <param name="progress">当前进度或对应的进度记录。</param>
         private static void SetEffectFrame(Particle particle,float progress)
         {
             if(particle.frameOverTime!=null)
@@ -1085,6 +1308,8 @@ namespace CapybaraRebuild
             particle.sheet.uvRect=new Rect((frame%particle.columns)*cellW,1-(frame/particle.columns+1)*cellH,cellW,cellH);
         }
 
+        /// <summary>刷新角色状态条。</summary>
+        /// <param name="actor">参与此次演出的角色。</param>
         private static void UpdateBar(Actor actor)
         {
             if(actor.bar==null) return;
@@ -1092,6 +1317,10 @@ namespace CapybaraRebuild
             actor.life.text=actor.hp.ToString();
         }
 
+        /// <summary>在角色位置显示本次动作的飘字。</summary>
+        /// <param name="position">目标在本坐标系或序列中的位置。</param>
+        /// <param name="value">当前操作需要读取或应用的值。</param>
+        /// <param name="color">显示时采用的颜色。</param>
         private void Pop(Vector2 position,string value,Color color)
         {
             var rect=InstantiateUi("Widgets/CombatNumber",effects);
@@ -1102,6 +1331,8 @@ namespace CapybaraRebuild
             particles.Add(new Particle{rect=rect,point=position,velocity=new Vector2(0,.15f),life=.72f,graphic=text,color=color});
         }
 
+        /// <summary>在指定位置产生一组粒子。</summary>
+        /// <param name="point">计算或绘制的位置。</param>
         private void Burst(Vector2 point)
         {
             for(int i=0;i<7;i++)
@@ -1114,6 +1345,11 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>推进世界场景的逐帧表现。</summary>
+        /// <param name="dt">距上次更新的时间，单位为秒。</param>
+        /// <param name="phase">当前所处的玩法或动作阶段。</param>
+        /// <param name="paused">战斗演出是否暂停。</param>
+        /// <param name="battlePrompt">是否正在显示遇敌提示。</param>
         public void Animate(float dt,Phase phase,bool paused,bool battlePrompt)
         {
             LayoutJourneyProp();
@@ -1162,6 +1398,9 @@ namespace CapybaraRebuild
             AnimateParticles(dt);
         }
 
+        /// <summary>根据行进状态更新地图各层的视差。</summary>
+        /// <param name="height">目标区域的高度。</param>
+        /// <param name="width">目标区域的宽度。</param>
         private void AnimateMapLayers(float height,float width)
         {
             if(landScenery!=null)
@@ -1203,6 +1442,11 @@ namespace CapybaraRebuild
                 sky.rectTransform.anchorMin=new Vector2(0,Mathf.Clamp01((foregroundTop-middle[0].rectTransform.sizeDelta.y)/height));
         }
 
+        /// <summary>定位可循环平铺的云层。</summary>
+        /// <param name="width">目标区域的宽度。</param>
+        /// <param name="sea">是否采用水上布局。</param>
+        /// <param name="yOffset">相对基准位置的纵向偏移。</param>
+        /// <param name="heightAbovePivot">相对轴心的垂直高度。</param>
         private void LayoutCloudTiles(float width,bool sea,float yOffset,float heightAbovePivot=0)
         {
             if(!clouds[0].enabled || width<=0) return;
@@ -1221,6 +1465,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>更新特效粒子，并回收播放完毕的元素。</summary>
+        /// <param name="dt">距上次更新的时间，单位为秒。</param>
         private void AnimateParticles(float dt)
         {
             for(int i=particles.Count-1;i>=0;i--)
@@ -1248,6 +1494,13 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>为角色应用当前动作姿态。</summary>
+        /// <param name="actor">参与此次演出的角色。</param>
+        /// <param name="cameraOffset">场景元素相对镜头的偏移。</param>
+        /// <param name="dt">距上次更新的时间，单位为秒。</param>
+        /// <param name="deckLift">甲板的纵向起伏。</param>
+        /// <param name="deckTilt">甲板的倾斜角。</param>
+        /// <param name="walking">角色是否处于行进状态。</param>
         private void Pose(Actor actor,float cameraOffset,float dt,float deckLift=0,float deckTilt=0,bool walking=false)
         {
             if(actor==null || !actor.root.gameObject.activeSelf) return;

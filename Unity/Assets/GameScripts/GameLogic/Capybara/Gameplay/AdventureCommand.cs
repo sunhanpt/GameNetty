@@ -41,9 +41,18 @@ namespace CapybaraRebuild
     /// <summary>一次玩法操作的输入；具体动作决定如何解释 ID、选项和消耗字段。</summary>
     public readonly struct AdventureCommand
     {
+        /// <summary>由双方共用的命令类型，决定其余字段的含义。</summary>
         public readonly JourneyAction Action;
+        /// <summary>命令的目标标识、选项、货币、报价和抽取次数；各动作读取自己需要的字段。</summary>
         public readonly int Id, Option, Currency, Cost, Draws;
 
+        /// <summary>记录一次冒险操作及其选项。</summary>
+        /// <param name="action">本次要处理的动作。</param>
+        /// <param name="id">目标条目的标识。</param>
+        /// <param name="option">命令的附加选项，含义由动作类型决定。</param>
+        /// <param name="currency">支付使用的货币或道具标识。</param>
+        /// <param name="cost">本次操作报价或所需消耗。</param>
+        /// <param name="draws">本次抽取次数。</param>
         public AdventureCommand(JourneyAction action, int id = 0, int option = 0,
             int currency = 0, int cost = 0, int draws = 0)
         {
@@ -59,20 +68,29 @@ namespace CapybaraRebuild
     /// <summary>命令引起的表现数据，按动作携带回合战报、奖励或转盘落点。</summary>
     public sealed class AdventureResult
     {
+        /// <summary>本次命令产生的回合回放。</summary>
         public RoundPlayback round;
+        /// <summary>本次命令发放的奖励明细。</summary>
         public Reward[] rewards;
+        /// <summary>转盘落点索引；初始值 -1 表示没有转盘结果。</summary>
         public int wheelIndex = -1;
     }
 
     /// <summary>可序列化的回合战报，客户端按 actions 的顺序播放服务端已结算的结果。</summary>
     public sealed class RoundPlayback
     {
+        /// <summary>回放所属的回合编号。</summary>
         public int number;
+        /// <summary>此回合结束后的战斗走向。</summary>
         public BattleRoundOutcome outcome;
+        /// <summary>按服务端结算顺序排列的回合动作。</summary>
         public CombatPlayback[] actions;
 
+        /// <summary>在回合报告和可传输的回放结构之间建立映射。</summary>
         public RoundPlayback() { }
 
+        /// <summary>在回合报告和可传输的回放结构之间建立映射。</summary>
+        /// <param name="report">玩法层刚结算完的回合报告。</param>
         internal RoundPlayback(BattleRound report)
         {
             number = report.Number;
@@ -81,15 +99,23 @@ namespace CapybaraRebuild
         }
     }
 
+    /// <summary>保存一次已经结算的动作，供客户端按战报播放。</summary>
     public sealed class CombatPlayback
     {
+        /// <summary>动作的结算类别。</summary>
         public CombatActionKind kind;
+        /// <summary>动作来源与目标编号、结算量、目标剩余生命、护盾吸收量和关联技能。</summary>
         public int source, target, amount, targetHp, absorbed, skillId;
+        /// <summary>本次动作是否产生暴击。</summary>
         public bool critical;
+        /// <summary>播放动作时选用的效果类型。</summary>
         public CombatEffect effect;
 
+        /// <summary>保存单次战斗动作的回放数据。</summary>
         public CombatPlayback() { }
 
+        /// <summary>保存单次战斗动作的回放数据。</summary>
+        /// <param name="action">需写入回放的单次结算动作。</param>
         internal CombatPlayback(CombatAction action)
         {
             kind = action.Kind;
@@ -103,6 +129,7 @@ namespace CapybaraRebuild
             effect = action.Effect;
         }
 
+        /// <summary>用传输字段还原可播放的战斗动作。</summary>
         internal CombatAction ToAction() =>
             new CombatAction(kind, source, target, amount, targetHp, absorbed, critical, effect, skillId);
     }
@@ -110,6 +137,8 @@ namespace CapybaraRebuild
     public sealed partial class Adventure
     {
         /// <summary>分派冒险命令。状态未改变且没有可重播的转盘结果时返回 null，由调用方拒绝本次操作。</summary>
+        /// <param name="command">一次冒险玩法命令及其输入。</param>
+        /// <param name="seed">用于复现随机序列的种子。</param>
         public AdventureResult Execute(AdventureCommand command, int seed)
         {
             int previousChangeCount = ChangeCount;

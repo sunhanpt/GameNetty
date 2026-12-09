@@ -6,11 +6,16 @@ namespace CapybaraRebuild
 {
     public sealed partial class AdventureScreen
     {
+        /// <summary>金币表现所对应的旅程状态。</summary>
         private Run journeyCoinRun;
+        /// <summary>当前表现使用的局内金币余额。</summary>
         private long journeyCoinBalance;
+        /// <summary>金币奖励的演出层。</summary>
         private RectTransform journeyCoinLayer;
+        /// <summary>播放中的金币表现协程。</summary>
         private Coroutine journeyCoinAnimation;
 
+        /// <summary>将旅途中获得的金币同步到展示层。</summary>
         private void RefreshJourneyCoins()
         {
             var run = game.Run;
@@ -38,6 +43,9 @@ namespace CapybaraRebuild
             if (journeyCoinLayer != null) journeyCoinLayer.SetAsLastSibling();
         }
 
+        /// <summary>播放金币变化的动画。</summary>
+        /// <param name="previous">本次操作依赖的前置状态或任务。</param>
+        /// <param name="balance">本次结算使用的数值规则。</param>
         private IEnumerator AnimateJourneyCoins(long previous, long balance)
         {
             const float spreadTime = .30f;
@@ -104,6 +112,7 @@ namespace CapybaraRebuild
             ClearJourneyCoins();
         }
 
+        /// <summary>清理旅程金币展示及其动画状态。</summary>
         private void ClearJourneyCoins()
         {
             if (journeyCoinAnimation != null)

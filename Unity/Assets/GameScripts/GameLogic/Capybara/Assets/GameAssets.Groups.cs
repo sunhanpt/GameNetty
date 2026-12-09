@@ -8,9 +8,11 @@ namespace CapybaraRebuild
 {
     public static partial class GameAssets
     {
+        /// <summary>界面预制体和关联资源使用的预加载分组。</summary>
         public enum UiGroup { Camp, CampDetails, CampGear, Talent, Journey, Skills, Wheel, Result, Developer }
 
-        // The collector uses the same grouping so loading one prefab does not pull in art for another screen.
+        /// <summary>根据资源地址判定所属界面组。编辑器分包和运行时预加载共用此规则，避免打开一个页面时拉入其他页面的美术。</summary>
+        /// <param name="address">YooAsset 清单中的逻辑资源地址。</param>
         public static UiGroup GetUiGroup(string address)
         {
             string name = address.Substring(address.LastIndexOf('/') + 1);
@@ -43,17 +45,24 @@ namespace CapybaraRebuild
         }
 
         /// <summary>登录前准备配置索引，从中取得客户端参与登录校验的配置版本。</summary>
+        /// <param name="report">可选的进度回调，接收供界面展示的状态文字。</param>
         public static Task PrepareCatalogAsync(Action<string> report = null) =>
             Retryable(ref catalogPreparation, () => PrepareConfigAsync(report, AdventureConfigIndex.IndexFile));
 
+        /// <summary>准备进入冒险所需的配置资源。</summary>
+        /// <param name="report">可选的进度回调，接收供界面展示的状态文字。</param>
         internal static Task PrepareAdventureConfigAsync(Action<string> report = null) =>
             Retryable(ref adventureConfigPreparation, () => PrepareConfigAsync(report,
                 AdventureConfigIndex.GameplayFile, OfflineStopsFile, EventModelsFile));
 
         /// <summary>进入或恢复挑战前准备挑战正文，普通营地流程可以跳过这项加载。</summary>
+        /// <param name="report">可选的进度回调，接收供界面展示的状态文字。</param>
         internal static Task PrepareChallengeConfigAsync(Action<string> report = null) =>
             Retryable(ref challengeConfigPreparation, () => PrepareConfigAsync(report, AdventureConfigIndex.ChallengesFile));
 
+        /// <summary>按给定配置集合准备加载所需的文件。</summary>
+        /// <param name="report">可选的进度回调，接收供界面展示的状态文字。</param>
+        /// <param name="names">需要按名称处理的条目集合。</param>
         private static async Task PrepareConfigAsync(Action<string> report, params string[] names)
         {
             await EnsureInitializedAsync();
@@ -67,6 +76,9 @@ namespace CapybaraRebuild
             await PrepareLocationsAsync(locations, report);
         }
 
+        /// <summary>准备一组界面资源并复用相同分组的加载任务。</summary>
+        /// <param name="group">当前条目的分组。</param>
+        /// <param name="report">可选的进度回调，接收供界面展示的状态文字。</param>
         internal static Task PrepareUiAsync(UiGroup group, Action<string> report = null)
         {
             UiPreparations.TryGetValue(group, out Task task);
@@ -74,6 +86,8 @@ namespace CapybaraRebuild
             return task;
         }
 
+        /// <summary>按清单标签枚举资源地址。</summary>
+        /// <param name="tags">需要匹配的清单标签集合。</param>
         private static IEnumerable<string> TaggedAddresses(params string[] tags)
         {
             // The manifest is ready when PrepareAddressesAsync starts enumerating.
@@ -81,11 +95,14 @@ namespace CapybaraRebuild
                 yield return info.Address;
         }
 
+        /// <summary>收集指定界面组的资源地址。</summary>
+        /// <param name="group">当前条目的分组。</param>
         private static IEnumerable<string> UiLocations(UiGroup group)
         {
             var locations = TaggedAddresses("ui")
                 .Where(address => address.StartsWith("UI/", StringComparison.Ordinal) && GetUiGroup(address) == group);
 
+            // 从给定标签的资源中筛选匹配目录前缀的地址。
             IEnumerable<string> InDirectory(string tag, string directory) => TaggedAddresses(tag)
                 .Where(address => address.StartsWith(directory, StringComparison.Ordinal));
 
@@ -107,6 +124,8 @@ namespace CapybaraRebuild
         }
 
         /// <summary>创建营地后台下载器。高优先级覆盖当前地图和常用界面，低优先级补齐包内其余待下载资源；调用方负责启动。</summary>
+        /// <param name="highPriority">true 只准备当前地图、旅程和常用界面；false 为整个包创建单并发下载器，补齐剩余资源。</param>
+        /// <param name="camp">用于选择与当前营地相关的下载内容的冒险状态。</param>
         internal static ResourceDownloaderOperation CreateCampBackgroundDownload(bool highPriority, Adventure camp)
         {
             if (!highPriority)
@@ -121,15 +140,19 @@ namespace CapybaraRebuild
             return package.CreateBundleDownloader(locations, recursiveDownload: false, downloadingMaxNumber: 2, failedTryAgain: 2);
         }
 
+        /// <summary>准备战斗展示依赖的资源。</summary>
+        /// <param name="report">可选的进度回调，接收供界面展示的状态文字。</param>
         internal static Task PrepareBattleAsync(Action<string> report = null) =>
             Retryable(ref battlePreparation, () => PrepareAddressesAsync(BattleLocations(), report));
 
+        /// <summary>收集当前战斗所需的资源地址。</summary>
         private static IEnumerable<string> BattleLocations() =>
             TaggedAddresses("actor", "effect").Where(address => address.StartsWith("Reference/CombatEffects/", StringComparison.Ordinal) ||
                     address.StartsWith("SpineActors/Fight/", StringComparison.Ordinal))
                 .Concat(new[] { "Art/Boss", "Art/Slime", "Art/Wolf", "Art/KnifePortal", "Reference/Mage", "Reference/MageProjectile" });
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>准备调试关卡入口使用的资源。</summary>
         internal static Task PrepareGmAssetsAsync() =>
             PrepareAddressesAsync(TaggedAddresses("map", "enemy", "ui", "art", "actor", "effect", "audio"));
 #endif

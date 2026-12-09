@@ -8,12 +8,21 @@ namespace CapybaraRebuild
 {
     public sealed partial class AdventureScreen
     {
+        /// <summary>营地弹窗背景色。</summary>
         private static readonly Color CampDialogBase = Tint(0x202535);
+        /// <summary>弹窗卡片底色。</summary>
         private static readonly Color CampDialogCard = Tint(0x30394D);
+        /// <summary>弹窗次要文字色。</summary>
         private static readonly Color CampDialogMuted = Tint(0xBBC5DA);
+        /// <summary>坐骑详情的强调色。</summary>
         private static readonly Color MountAccent = Tint(0x96D7D2);
+        /// <summary>奖励内容的强调色。</summary>
         private static readonly Color RewardAccent = Tint(0xF6D694);
 
+        /// <summary>打开营地收藏弹窗。</summary>
+        /// <param name="heading">面板标题。</param>
+        /// <param name="name">需要查找或展示的名称。</param>
+        /// <param name="close">关闭界面时执行的操作。</param>
         private RectTransform CampCollectionDialog(string heading, string name, System.Action close = null)
         {
             close ??= () => ShowPageDialog(null);
@@ -28,6 +37,9 @@ namespace CapybaraRebuild
             return panel;
         }
 
+        /// <summary>展示坐骑目录及拥有状态。</summary>
+        /// <param name="selectedId">当前选中条目的标识。</param>
+        /// <param name="scrollPosition">列表当前的滚动位置。</param>
         private void DrawMountCatalog(int selectedId = 0, float scrollPosition = 1)
         {
             var panel = CampCollectionDialog("坐骑", "MountCatalog");
@@ -63,6 +75,7 @@ namespace CapybaraRebuild
             var rideLabel = ride.GetComponentInChildren<Text>();
             rideLabel.font = JournalFont();
 
+            // 切换当前预览的坐骑条目。
             void Select(Relic mount)
             {
                 tiles[selected.id].color = CampDialogCard;
@@ -105,9 +118,14 @@ namespace CapybaraRebuild
             scroll.verticalNormalizedPosition = scrollPosition;
         }
 
+        /// <summary>获取坐骑拥有或装备状态的显示文字。</summary>
+        /// <param name="mount">当前选择的坐骑配置。</param>
         private string MountStatus(Relic mount) => game.IsEquipped(mount) ? "骑乘中" :
             game.Owns(mount) ? "已拥有" : game.ItemCount(mount.token) > 0 ? "可骑乘" : "未解锁";
 
+        /// <summary>格式化坐骑属性说明。</summary>
+        /// <param name="key">用于定位条目的键。</param>
+        /// <param name="fallback">首选项不可用时使用的备用值。</param>
         private static string MountAttributeLabel(string key, string fallback) => key switch
         {
             "CritRate" => "暴击率",
@@ -123,6 +141,9 @@ namespace CapybaraRebuild
             _ => fallback
         };
 
+        /// <summary>显示本次开箱获得的奖励。</summary>
+        /// <param name="rewards">本次获得或需要展示的奖励列表。</param>
+        /// <param name="chest">当前宝箱的配置或进度。</param>
         private void DrawChestRewards(Reward[] rewards, EquipmentChest chest)
         {
             int rows = (rewards.Length + 1) / 2;
@@ -167,6 +188,10 @@ namespace CapybaraRebuild
             StartCoroutine(RevealChestRewards(panel, reveal));
         }
 
+        /// <summary>将文本和颜色绑定到营地弹窗控件。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="node">当前操作的节点。</param>
+        /// <param name="value">当前操作需要读取或应用的值。</param>
         private Text BindCampDialogText(Transform parent, string node, string value)
         {
             var text = UiChild((RectTransform)parent, node).GetComponent<Text>();
@@ -175,6 +200,9 @@ namespace CapybaraRebuild
             return text;
         }
 
+        /// <summary>将单份奖励绑定到奖励格。</summary>
+        /// <param name="tile">当前平铺块。</param>
+        /// <param name="reward">当前处理的奖励。</param>
         private CanvasGroup BindChestRewardTile(RectTransform tile, Reward reward)
         {
             var item = game.Equipment(reward.id);
@@ -197,6 +225,9 @@ namespace CapybaraRebuild
             return tile.GetComponent<CanvasGroup>();
         }
 
+        /// <summary>按演出顺序逐项显示开箱奖励。</summary>
+        /// <param name="popup">当前打开的弹窗。</param>
+        /// <param name="tiles">组成图层的平铺块集合。</param>
         private static IEnumerator RevealChestRewards(RectTransform popup, List<CanvasGroup> tiles)
         {
             const float fade = .20f;

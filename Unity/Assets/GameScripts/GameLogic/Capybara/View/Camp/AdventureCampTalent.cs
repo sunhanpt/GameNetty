@@ -8,12 +8,18 @@ namespace CapybaraRebuild
 {
     public sealed partial class AdventureScreen
     {
+        /// <summary>天赋页面美术的资源地址前缀。</summary>
         private const string TalentArtPath = "Reference/CampTalent/";
+        /// <summary>天赋卡片布局的顶部基准。</summary>
         private const float TalentCardTop = 1228;
+        /// <summary>培养进度条的纵向基准。</summary>
         private const float TalentProgressY = 1024;
+        /// <summary>当前预览的天赋阶位。</summary>
         private int talentRankSelection;
+        /// <summary>标记当前经验进度的控件或状态。</summary>
         private float talentExperienceMarker;
 
+        /// <summary>更新营地天赋培养界面。</summary>
         private void DrawTalentPage()
         {
             var page = LoadView("Talent", overlay);
@@ -48,14 +54,23 @@ namespace CapybaraRebuild
             BindCampCurrency(UiChild(currencies, "Gems"), game.ItemCount(2).ToString(), OpenCampShop);
         }
 
+        /// <summary>展示天赋页面中的角色。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
         private void DrawTalentHero(RectTransform parent)
         {
             var preview = InstantiateUi("Widgets/TalentHero", parent).GetComponent<ActorAnimationGraphic>();
             if (preview.Load("Hero")) heroPreview = preview;
         }
 
+        /// <summary>计算天赋卡片的横向位置。</summary>
+        /// <param name="attribute">需要查询或修改的属性。</param>
         private static float TalentCardX(int attribute) => 61 + 336 * attribute;
 
+        /// <summary>将天赋属性和等级绑定到控件。</summary>
+        /// <param name="card">本条内容对应的卡片预制体实例。</param>
+        /// <param name="stage">当前关卡阶段或旅途天数。</param>
+        /// <param name="increments">本次需要累计的增量。</param>
+        /// <param name="attribute">需要查询或修改的属性。</param>
         private void BindTalentAttribute(RectTransform card, Talent stage, Attributes increments, int attribute)
         {
             int level = game.TalentAttributeLevel(attribute);
@@ -81,6 +96,8 @@ namespace CapybaraRebuild
             price.color = game.CanTrainTalent ? Color.white : Tint(0xFF6551);
         }
 
+        /// <summary>更新培养进度及下一个里程碑。</summary>
+        /// <param name="page">当前展示的页面。</param>
         private void DrawTalentProgress(RectTransform page)
         {
             int experience = game.TalentExperience;
@@ -111,8 +128,15 @@ namespace CapybaraRebuild
             UiChild(cursor, "Value").GetComponent<Text>().text = experience.ToString();
         }
 
+        /// <summary>计算天赋进度轨道的横向偏移。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="x">横向位置或偏移。</param>
         private static float TalentHorizontalOffset(RectTransform parent, float x) => (x / OutputWidth - .5f) * parent.rect.width;
 
+        /// <summary>展示一个天赋里程碑及其状态。</summary>
+        /// <param name="page">当前展示的页面。</param>
+        /// <param name="milestone">当前要处理的进度节点。</param>
+        /// <param name="x">横向位置或偏移。</param>
         private void DrawTalentMilestone(RectTransform page, TalentMilestone milestone, float x)
         {
             var stage = game.TalentStages.FirstOrDefault(talent => talent.id == milestone.evolution);
@@ -144,6 +168,10 @@ namespace CapybaraRebuild
             UiChild(reward, "Claimed").gameObject.SetActive(game.TalentExperience >= milestone.level);
         }
 
+        /// <summary>为天赋奖励设置图标。</summary>
+        /// <param name="art">本次展示引用的美术资源。</param>
+        /// <param name="milestone">当前要处理的进度节点。</param>
+        /// <param name="item">当前处理的物品或配置条目。</param>
         private void BindTalentRewardIcon(RectTransform art, TalentMilestone milestone, Reward item)
         {
             bool coins = item?.id == 1;
@@ -154,6 +182,8 @@ namespace CapybaraRebuild
             fallback.text = !coins && image.sprite == null && item != null ? FormatUiText(game.ItemName(item.id)) : string.Empty;
         }
 
+        /// <summary>发起培养命令并展示结果。</summary>
+        /// <param name="attribute">需要查询或修改的属性。</param>
         private void TrainCampTalent(int attribute)
         {
             var previousStage = game.CurrentTalent;
@@ -177,6 +207,8 @@ namespace CapybaraRebuild
             });
         }
 
+        /// <summary>显示天赋操作提示。</summary>
+        /// <param name="message">要显示或返回的消息。</param>
         private void ShowTalentNotice(string message)
         {
             var notice = LoadView("TalentNotice",overlay);
@@ -184,6 +216,11 @@ namespace CapybaraRebuild
             Destroy(notice.gameObject, 1.45f);
         }
 
+        /// <summary>播放天赋提升时的演出。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="attribute">需要查询或修改的属性。</param>
+        /// <param name="milestone">当前要处理的进度节点。</param>
+        /// <param name="previousStage">变化前的关卡进度。</param>
         private IEnumerator PlayTalentUpgrade(RectTransform parent, int attribute, TalentMilestone milestone, Talent previousStage)
         {
             var origin = new Vector2(TalentCardX(attribute) + 143, TalentCardTop + 45);
@@ -211,6 +248,11 @@ namespace CapybaraRebuild
                 ShowPageDialog(() => DrawTalentResult(milestone, previousStage));
         }
 
+        /// <summary>展示选中天赋的说明。</summary>
+        /// <param name="milestone">当前要处理的进度节点。</param>
+        /// <param name="x">横向位置或偏移。</param>
+        /// <param name="bottom">布局的下侧边界。</param>
+        /// <param name="overPreview">是否叠加在预览内容上。</param>
         private void DrawTalentTip(TalentMilestone milestone, float x, float bottom = 790, bool overPreview = false)
         {
             var mask = LoadView("TalentTip", overlay);
@@ -238,6 +280,9 @@ namespace CapybaraRebuild
             UiChild(tip, "Description").GetComponent<Text>().text = FormatUiText(description);
         }
 
+        /// <summary>显示本次培养带来的属性或奖励变化。</summary>
+        /// <param name="milestone">当前要处理的进度节点。</param>
+        /// <param name="previousStage">变化前的关卡进度。</param>
         private void DrawTalentResult(TalentMilestone milestone, Talent previousStage)
         {
             var result = LoadView("TalentResult", overlay);
@@ -285,6 +330,7 @@ namespace CapybaraRebuild
             MountText(result, "CampTalent/DrawTalentResult/点击关闭");
         }
 
+        /// <summary>显示可预览的天赋阶段。</summary>
         private void DrawTalentPreview()
         {
             var mask = LoadView("TalentPreview", overlay);
@@ -325,6 +371,10 @@ namespace CapybaraRebuild
             BindButton(close, () => ShowPageDialog(null));
         }
 
+        /// <summary>展示预览阶段的里程碑。</summary>
+        /// <param name="row">正在绑定的条目容器。</param>
+        /// <param name="milestone">当前要处理的进度节点。</param>
+        /// <param name="previous">本次操作依赖的前置状态或任务。</param>
         private void DrawTalentPreviewMilestone(RectTransform row, TalentMilestone milestone, int previous)
         {
             int experience = game.TalentExperience;

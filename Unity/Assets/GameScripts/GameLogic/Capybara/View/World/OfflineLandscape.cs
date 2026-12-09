@@ -2,16 +2,23 @@ using UnityEngine;
 
 namespace CapybaraRebuild
 {
+    /// <summary>为离线场景生成地形与远近景纹理。</summary>
     internal static class OfflineLandscape
     {
+        /// <summary>生成离线地貌纹理时的水平尺寸。</summary>
         private const int Width = 384;
 
+        /// <summary>获取地形绘制使用的底色。</summary>
+        /// <param name="map">玩法当前使用的地图。</param>
         internal static Color TerrainColor(ChapterMap map)
         {
             if (ColorUtility.TryParseHtmlString(map.groundColor, out var tint)) return tint;
             return Color.HSVToRGB(Mathf.Repeat(map.id * .137f, 1), .24f, .55f);
         }
 
+        /// <summary>生成远景层的纹理。</summary>
+        /// <param name="mapId">地图配置标识。</param>
+        /// <param name="terrain">当前地貌类型。</param>
         internal static Texture2D Distant(int mapId, Color terrain)
         {
             const int height = 160;
@@ -38,6 +45,9 @@ namespace CapybaraRebuild
             return Upload(pixels, height, "Offline distant landscape");
         }
 
+        /// <summary>生成路边景物的纹理。</summary>
+        /// <param name="mapId">地图配置标识。</param>
+        /// <param name="terrain">当前地貌类型。</param>
         internal static Texture2D Roadside(int mapId, Color terrain)
         {
             const int height = 80;
@@ -62,9 +72,17 @@ namespace CapybaraRebuild
             return Upload(pixels, height, "Offline roadside landscape");
         }
 
+        /// <summary>计算地形纹理生成使用的波形。</summary>
+        /// <param name="u">用于插值或采样的进度坐标。</param>
+        /// <param name="phase">当前所处的玩法或动作阶段。</param>
+        /// <param name="frequency">周期变化的频率。</param>
         private static float Wave(float u, float phase, int frequency) =>
             Mathf.Sin((u * frequency + phase) * (2 * Mathf.PI));
 
+        /// <summary>将生成的像素写入显示纹理。</summary>
+        /// <param name="pixels">保存纹理颜色的像素缓冲。</param>
+        /// <param name="height">目标区域的高度。</param>
+        /// <param name="name">需要查找或展示的名称。</param>
         private static Texture2D Upload(Color32[] pixels, int height, string name)
         {
             var texture = new Texture2D(Width, height, TextureFormat.RGBA32, false)

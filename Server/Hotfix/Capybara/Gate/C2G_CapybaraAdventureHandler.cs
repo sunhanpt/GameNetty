@@ -10,12 +10,19 @@ namespace ET.Server
     [MessageSessionHandler(SceneType.Gate)]
     public sealed class C2G_CapybaraAdventureHandler : MessageSessionHandler<C2G_CapybaraAdventure, G2C_CapybaraAdventure>
     {
+        /// <summary>当前玩法状态拒绝该操作时返回的错误码。</summary>
         private const int ActionRejected = 210101;
+        /// <summary>无法读取或写入存档时的错误码。</summary>
         private const int StorageUnavailable = 210102;
+        /// <summary>客户端与服务端配置版本不匹配时的错误码。</summary>
         private const int CatalogMismatch = 210103;
+        /// <summary>客户端预期的修订号已过期时的错误码。</summary>
         private const int RevisionConflict = 210104;
 
         /// <summary>快照查询直接返回当前进度；修改命令还需核对重试标识和版本，成功写入后才能确认。</summary>
+        /// <param name="session">本次操作关联的会话。</param>
+        /// <param name="request">本次处理的请求。</param>
+        /// <param name="response">需要填充的协议响应。</param>
         protected override async ETTask Run(Session session, C2G_CapybaraAdventure request, G2C_CapybaraAdventure response)
         {
             Player player = session.GetComponent<SessionPlayerComponent>()?.Player;
@@ -108,6 +115,11 @@ namespace ET.Server
         }
 
         /// <summary>从当前快照计算待写入的新快照和回放结果；玩法拒绝命令时返回 null。</summary>
+        /// <param name="catalog">与当前会话版本匹配的配置目录。</param>
+        /// <param name="progress">当前进度或对应的进度记录。</param>
+        /// <param name="request">本次处理的请求。</param>
+        /// <param name="replayKey">判断命令重试时使用的幂等键。</param>
+        /// <param name="gameDay">服务端采用的游戏日。</param>
         private static CapybaraProgress ExecuteCommand(AdventureCatalog catalog, CapybaraProgress progress,
             C2G_CapybaraAdventure request, string replayKey, DateTime gameDay)
         {
@@ -131,6 +143,10 @@ namespace ET.Server
             };
         }
 
+        /// <summary>检查当前会话是否关联可操作的玩家。</summary>
+        /// <param name="session">本次操作关联的会话。</param>
+        /// <param name="player">当前会话关联的 ET 玩家实体。</param>
+        /// <param name="response">需要填充的协议响应。</param>
         internal static bool ValidateSession(Session session, Player player, IResponse response)
         {
             if (session != null && !session.IsDisposed && player != null && !player.IsDisposed &&
@@ -145,24 +161,35 @@ namespace ET.Server
             return false;
         }
 
+        /// <summary>获取当前区服的存档数据库。</summary>
+        /// <param name="dbRef">跨异步边界持有的数据库实体引用。</param>
         private static DBComponent GetDatabase(EntityRef<DBComponent> dbRef)
         {
             DBComponent db = dbRef;
             return db ?? throw new OperationCanceledException("The adventure database component has been disposed.");
         }
 
+        /// <summary>返回存储服务暂不可用的错误。</summary>
+        /// <param name="response">需要填充的协议响应。</param>
         private static void RejectStorageUnavailable(G2C_CapybaraAdventure response)
         {
             response.StateJson = null;
             Reject(response, StorageUnavailable, "暂时无法读取或保存进度，请重试。");
         }
 
+        /// <summary>将服务端存档与修订号写入响应。</summary>
+        /// <param name="response">需要填充的协议响应。</param>
+        /// <param name="progress">当前进度或对应的进度记录。</param>
         private static void WriteSnapshot(G2C_CapybaraAdventure response, CapybaraProgress progress)
         {
             response.Revision = progress.Revision;
             response.StateJson = progress.StateJson;
         }
 
+        /// <summary>填充命令拒绝响应及其错误原因。</summary>
+        /// <param name="response">需要填充的协议响应。</param>
+        /// <param name="code">协议返回的业务错误码。</param>
+        /// <param name="message">要显示或返回的消息。</param>
         private static void Reject(G2C_CapybaraAdventure response, int code, string message)
         {
             response.Error = code;

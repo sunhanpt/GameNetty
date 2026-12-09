@@ -6,6 +6,7 @@ namespace CapybaraRebuild
 {
     public sealed partial class Adventure
     {
+        /// <summary>当前战斗允许的最大回合数。</summary>
         public int RoundLimit => ActiveChallenge != null && !Run.dailyLoop ? BattleBalance.ChallengeRoundLimit : Math.Max(1, Chapter.maxRound);
 
         /// <summary>推进一个战斗回合，结算双方行动、判定胜负并提交战报。当前阶段不是战斗时返回 null。</summary>
@@ -34,6 +35,7 @@ namespace CapybaraRebuild
         }
 
         /// <summary>英雄行动前，依次结算已生效的中毒、燃烧和流血，并扣减各状态剩余回合。</summary>
+        /// <param name="report">按结算顺序追加动作的回合报告。</param>
         private int ApplyOngoingDamage(BattleRound report)
         {
             int effectDamage = 0;
@@ -61,6 +63,11 @@ namespace CapybaraRebuild
         }
 
         /// <summary>先触发回合开始技能，再按怒气选择怒斩或普攻；吸血量以本次攻击实际造成的伤害计算。</summary>
+        /// <param name="report">按结算顺序追加动作的回合报告。</param>
+        /// <param name="player">本次战斗采用的角色属性。</param>
+        /// <param name="maxHp">生命上限。</param>
+        /// <param name="random">本次结算共用的随机源。</param>
+        /// <param name="abilities">参与本次结算的技能集合。</param>
         private (int damage, bool critical, bool combo) PlayHeroTurn(BattleRound report, Attributes player, int maxHp, SeededRandom random, BattleSkills abilities)
         {
             int damage = abilities.Trigger(SkillTiming.Round, -1);
@@ -107,6 +114,9 @@ namespace CapybaraRebuild
             return (damage, critical, combo);
         }
 
+        /// <summary>结算伙伴在本回合的行动，并把结果追加到回合记录。</summary>
+        /// <param name="report">按结算顺序追加动作的回合报告。</param>
+        /// <param name="player">本次战斗采用的角色属性。</param>
         private (int petHit, int artifactHit) PlayCompanionTurn(BattleRound report, Attributes player)
         {
             int petHit = 0;
@@ -131,6 +141,10 @@ namespace CapybaraRebuild
         }
 
         /// <summary>按敌人列表依次行动，先处理控制与闪避，再抵扣护盾和生命；英雄存活时才有机会反击。</summary>
+        /// <param name="report">按结算顺序追加动作的回合报告。</param>
+        /// <param name="player">本次战斗采用的角色属性。</param>
+        /// <param name="random">本次结算共用的随机源。</param>
+        /// <param name="abilities">参与本次结算的技能集合。</param>
         private (int received, int blocked, int dodged, int retaliated) PlayEnemyTurn(BattleRound report, Attributes player, SeededRandom random, BattleSkills abilities)
         {
             int received = 0, blocked = 0, dodged = 0, retaliated = 0;
@@ -166,6 +180,10 @@ namespace CapybaraRebuild
         }
 
         /// <summary>优先处理清波和下一波，再处理胜利、复活或失败；这里只推进本回合对应的一种结果。</summary>
+        /// <param name="report">按结算顺序追加动作的回合报告。</param>
+        /// <param name="player">本次战斗采用的角色属性。</param>
+        /// <param name="maxHp">生命上限。</param>
+        /// <param name="random">本次结算共用的随机源。</param>
         private void ResolveRoundOutcome(BattleRound report, Attributes player, int maxHp, SeededRandom random)
         {
             bool waveCleared = Run.enemies.All(enemy => enemy.hp == 0);
@@ -224,10 +242,21 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>使用本局的随机源判定触发概率。</summary>
+        /// <param name="random">本次结算共用的随机源。</param>
+        /// <param name="chance">百分数概率，100 表示必定命中这次判定。</param>
         private static bool Roll(SeededRandom random, float chance) =>
             chance > 0 && random.Next(10000) < Math.Clamp(chance, 0, 100) * 100;
 
         /// <summary>从敌人当前生命中扣除实际伤害，战报记录扣血后的生命值，避免过量伤害计入统计。</summary>
+        /// <param name="report">按结算顺序追加动作的回合报告。</param>
+        /// <param name="kind">决定本次处理分支的类别。</param>
+        /// <param name="source">发动动作的战斗编号。</param>
+        /// <param name="target">当前敌方阵容中的目标索引。</param>
+        /// <param name="amount">本次增加、扣除或显示的数值。</param>
+        /// <param name="critical">此次动作是否暴击。</param>
+        /// <param name="effect">本次动作关联的效果。</param>
+        /// <param name="skillId">玩法配置中的技能标识。</param>
         private int Strike(BattleRound report, CombatActionKind kind, int source, int target, int amount, bool critical = false,
             CombatEffect effect = CombatEffect.None, int skillId = 0)
         {
@@ -238,6 +267,11 @@ namespace CapybaraRebuild
             return dealt;
         }
 
+        /// <summary>恢复生命并记录这次治疗的实际效果。</summary>
+        /// <param name="report">按结算顺序追加动作的回合报告。</param>
+        /// <param name="maxHp">生命上限。</param>
+        /// <param name="amount">本次增加、扣除或显示的数值。</param>
+        /// <param name="skillId">玩法配置中的技能标识。</param>
         private void Heal(BattleRound report, int maxHp, int amount, int skillId = 0)
         {
             int previous = Run.hp;
@@ -247,6 +281,11 @@ namespace CapybaraRebuild
         }
 
         /// <summary>将总伤害倍率按持续回合均摊并取整；同类状态仍生效时保留原伤害和剩余回合。</summary>
+        /// <param name="attack">参与结算或展示的攻击参数。</param>
+        /// <param name="percent">以百分数表示的比例。</param>
+        /// <param name="duration">该状态的持续回合数，供计算每回合伤害。</param>
+        /// <param name="damage">状态生效时写入的每回合伤害。</param>
+        /// <param name="turns">当前剩余回合数；已有同类状态时保留现有值。</param>
         private static void ApplyEffect(int attack, float percent, int duration, ref int damage, ref int turns)
         {
             if (percent <= 0 || turns > 0) return;

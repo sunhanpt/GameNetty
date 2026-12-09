@@ -6,9 +6,15 @@ namespace CapybaraRebuild
 {
     public sealed partial class Adventure
     {
+        /// <summary>当前遭遇是否使用预设的开场记录。</summary>
         public bool IsRecordedEncounter => Run?.replayOpening == true && Run.stage == data.recordedOpening?.battleDay;
+        /// <summary>查询成员配置对应的场景模型。</summary>
+        /// <param name="id">目标条目的标识。</param>
         public int MemberModel(int id) => members.TryGetValue(id, out var member) ? member.modelId : 0;
 
+        /// <summary>获取指定敌人使用的模型标识。</summary>
+        /// <param name="enemy">参与本次处理的敌方单位。</param>
+        /// <param name="index">目标条目在当前序列中的位置。</param>
         public int EnemyModel(Fighter enemy, int index)
         {
             var member = EnemyMember(enemy, index);
@@ -16,6 +22,9 @@ namespace CapybaraRebuild
             return index == 0 && Run.legacyQueue && Run.stage == data.recordedOpening.battleDay && Run.chapter == data.recordedOpening.chapter ? data.recordedOpening.enemyModel : 0;
         }
 
+        /// <summary>查找敌方单位对应的成员定义。</summary>
+        /// <param name="enemy">参与本次处理的敌方单位。</param>
+        /// <param name="index">目标条目在当前序列中的位置。</param>
         internal Member EnemyMember(Fighter enemy, int index)
         {
             if (members.TryGetValue(enemy.memberId, out var member)) return member;
@@ -35,6 +44,8 @@ namespace CapybaraRebuild
             return member;
         }
 
+        /// <summary>建立本场战斗的敌人、波次与奖励状态。</summary>
+        /// <param name="kind">决定本次处理分支的类别。</param>
         private void BeginBattle(int kind)
         {
             int difficulty = 1 + Chapter.difficultStage.Count(boundary => Run.stage > boundary);
@@ -64,6 +75,10 @@ namespace CapybaraRebuild
             Run.phase = Phase.Battle;
         }
 
+        /// <summary>根据章节和遭遇条件选择敌方阵容。</summary>
+        /// <param name="kind">决定本次处理分支的类别。</param>
+        /// <param name="difficulty">当前关卡的难度。</param>
+        /// <param name="seed">用于复现随机序列的种子。</param>
         private Monster ChooseChapterFormation(int kind, int difficulty, int seed)
         {
             var groups = Chapter.monsterGroup;
@@ -86,10 +101,16 @@ namespace CapybaraRebuild
             return pool[new OriginalRandom(seed).Range(0, pool.Length)];
         }
 
+        /// <summary>解析阵容中的成员及站位。</summary>
+        /// <param name="formation">敌方阵容配置。</param>
         private IEnumerable<int> FormationMembers(Monster formation) => formation.members.Where((id, index) =>
             (formation.slots != null && index < formation.slots.Length ? formation.slots[index] <= 5 : index < 5) &&
             members.ContainsKey(id));
 
+        /// <summary>为本次遭遇生成待结算奖励。</summary>
+        /// <param name="kind">决定本次处理分支的类别。</param>
+        /// <param name="waves">需要安排的敌方波次。</param>
+        /// <param name="random">本次结算共用的随机源。</param>
         private BattleReward PlanBattleReward(int kind, List<Monster> waves, OriginalRandom random)
         {
             double rate = Math.Max(0, 1 + Player().Get("ExpAddRate%") / 100d);
@@ -108,6 +129,9 @@ namespace CapybaraRebuild
             return new BattleReward { day = Run.stage, gold = gold, experience = experience };
         }
 
+        /// <summary>将指定波次的敌人装入当前战斗。</summary>
+        /// <param name="encounter">本次遭遇的参数。</param>
+        /// <param name="kind">决定本次处理分支的类别。</param>
         private void LoadWave(Monster encounter, int kind)
         {
             var chapter = Chapter;

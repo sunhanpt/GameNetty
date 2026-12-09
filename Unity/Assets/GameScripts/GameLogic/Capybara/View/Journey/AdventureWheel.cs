@@ -7,6 +7,7 @@ namespace CapybaraRebuild
 {
     public sealed partial class AdventureScreen
     {
+        /// <summary>根据当前事件创建转盘界面。</summary>
         private void DrawWheel()
         {
             var wheel=game.Wheel;
@@ -51,6 +52,8 @@ namespace CapybaraRebuild
             start.onClick.AddListener(()=>StartCoroutine(SpinWheel(shade,disk,pointer,startLabel,loading,wheel)));
         }
 
+        /// <summary>根据显示区域调整转盘尺寸。</summary>
+        /// <param name="design">参考布局或设计尺寸。</param>
         private void FitWheel(RectTransform design)
         {
             var size=design.sizeDelta;
@@ -58,6 +61,10 @@ namespace CapybaraRebuild
             design.localScale=Vector3.one*scale;
         }
 
+        /// <summary>按转盘布局定位子部件。</summary>
+        /// <param name="disk">用于旋转的转盘盘面。</param>
+        /// <param name="path">要访问的文件或资源路径。</param>
+        /// <param name="degrees">以度表示的角度。</param>
         private static RectTransform PlaceWheelPart(RectTransform disk,string path,float degrees)
         {
             var rect=InstantiateUi(path,disk);
@@ -67,6 +74,13 @@ namespace CapybaraRebuild
             return rect;
         }
 
+        /// <summary>播放旋转过程并落到已确定的奖励位置。</summary>
+        /// <param name="shade">绘制时采用的阴影或色调。</param>
+        /// <param name="disk">用于旋转的转盘盘面。</param>
+        /// <param name="pointer">转盘指针或输入位置。</param>
+        /// <param name="startLabel">入口操作使用的显示文字。</param>
+        /// <param name="loading">需要等待的加载任务。</param>
+        /// <param name="wheel">本次使用的转盘配置。</param>
         private IEnumerator SpinWheel(RectTransform shade,RectTransform disk,RectTransform pointer,Text startLabel,Text loading,
             WheelDefinition wheel)
         {
@@ -110,6 +124,9 @@ namespace CapybaraRebuild
             Refresh();
         }
 
+        /// <summary>展示转盘最终奖励。</summary>
+        /// <param name="shade">绘制时采用的阴影或色调。</param>
+        /// <param name="reward">当前处理的奖励。</param>
         private void DrawWheelResult(RectTransform shade,WheelReward reward)
         {
             var panel=LoadView("FortuneResult",shade);

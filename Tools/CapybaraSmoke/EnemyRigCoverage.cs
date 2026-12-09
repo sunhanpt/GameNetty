@@ -1,7 +1,11 @@
 using CapybaraRebuild;
 
+/// <summary>对照敌方成员配置检查骨骼与展示资源的覆盖情况。</summary>
 internal static class EnemyRigCoverage
 {
+    /// <summary>按成员配置检查敌方骨骼资源，对缺失条目报告检查结果。</summary>
+    /// <param name="data">调用方提供的输入数据。</param>
+    /// <param name="resourceDirectory">检查骨骼与图集文件的资源目录。</param>
     internal static int Check(GameData data, string resourceDirectory)
     {
         if (!Directory.Exists(resourceDirectory))

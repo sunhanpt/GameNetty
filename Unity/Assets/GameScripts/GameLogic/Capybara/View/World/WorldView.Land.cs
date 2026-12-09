@@ -11,12 +11,20 @@ namespace CapybaraRebuild
 {
     internal sealed partial class WorldView
     {
+        /// <summary>地图平铺块对应的逻辑尺寸。</summary>
         private const float MapTileUnits = 10.8f;
+        /// <summary>陆地地图的景物配置集合。</summary>
         private static LandScenery[] landProfiles;
+        /// <summary>当前选中的陆地景物配置。</summary>
         private LandScenery landScenery;
+        /// <summary>用于平铺或衔接的第二地面层。</summary>
         private readonly RawImage[] secondGround;
+        /// <summary>雪地地图使用的云、山脊、路边与前景层。</summary>
         private readonly RawImage snowCloud, snowRidge, snowRoadside, snowForeground;
 
+        /// <summary>查询陆地地图关联的景物配置。</summary>
+        /// <param name="chapterMap">章节使用的地图配置。</param>
+        /// <param name="camp">当前营地摘要或场景状态。</param>
         private static LandScenery FindLandScenery(ChapterMap chapterMap, bool camp)
         {
             if (landProfiles == null)
@@ -32,9 +40,14 @@ namespace CapybaraRebuild
                 : null;
         }
 
+        /// <summary>等待场景所需美术资源就绪。</summary>
+        /// <param name="game">当前使用的冒险逻辑实例。</param>
+        /// <param name="report">可选的进度回调，接收供界面展示的状态文字。</param>
         internal static Task PrepareAssetsAsync(Adventure game, Action<string> report = null) =>
             GameAssets.PrepareAddressesAsync(WorldAddresses(game), report);
 
+        /// <summary>收集当前世界场景引用的资源地址。</summary>
+        /// <param name="game">当前使用的冒险逻辑实例。</param>
         internal static List<string> WorldAddresses(Adventure game)
         {
             var addresses = new List<string>();
@@ -84,6 +97,7 @@ namespace CapybaraRebuild
 
             return addresses;
 
+            // 将平铺图层使用的美术资源加入准备列表。
             void AddTiles(int[] ids)
             {
                 if (ids == null) return;
@@ -92,9 +106,13 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>营地景物是否已准备就绪。</summary>
         private bool campSceneryReady;
+        /// <summary>已经完成景物准备的营地地图。</summary>
         private ChapterMap readyCampMap;
 
+        /// <summary>进入营地后释放当前场景不再需要的资源。</summary>
+        /// <param name="game">当前使用的冒险逻辑实例。</param>
         internal void TrimForCamp(Adventure game)
         {
             var keep = new HashSet<string>(WorldAddresses(game), StringComparer.Ordinal);
@@ -118,10 +136,14 @@ namespace CapybaraRebuild
             GameAssets.ReleaseWorldAssetsExcept(keep);
         }
 
+        /// <summary>检查营地地图的景物是否仍需准备。</summary>
+        /// <param name="adventure">承载本局状态与规则的冒险实例。</param>
         internal bool NeedsCampScenery(Adventure adventure) =>
             GameAssets.StreamsAssets && adventure?.Phase == Phase.Camp &&
             (!campSceneryReady || readyCampMap != adventure.Map);
 
+        /// <summary>异步准备并应用营地景物。</summary>
+        /// <param name="adventure">承载本局状态与规则的冒险实例。</param>
         internal async Task PrepareCampSceneryAsync(Adventure adventure)
         {
             await PrepareAssetsAsync(adventure);
@@ -129,6 +151,7 @@ namespace CapybaraRebuild
             campSceneryReady = true;
         }
 
+        /// <summary>在营地景物就绪前显示占位背景。</summary>
         private void ShowCampSceneryPlaceholder()
         {
             map = null;
@@ -140,6 +163,7 @@ namespace CapybaraRebuild
                 foreach (var tile in layer) tile.enabled = false;
         }
 
+        /// <summary>应用指定陆地地图的美术配置。</summary>
         private void SetLandScenery()
         {
             landScenery = FindLandScenery(map, campView);
@@ -152,6 +176,9 @@ namespace CapybaraRebuild
             snowForeground.enabled = snow && snowForeground.texture != null;
         }
 
+        /// <summary>根据视口和行进位置排列陆地景物。</summary>
+        /// <param name="height">目标区域的高度。</param>
+        /// <param name="width">目标区域的宽度。</param>
         private void LayoutLandScenery(float height, float width)
         {
             if (height <= 0 || width <= 0) return;
@@ -195,9 +222,19 @@ namespace CapybaraRebuild
                 LayoutCloudTiles(width, false, origin + profile.CloudY * scale - height, 1 - profile.CloudPivot);
         }
 
+        /// <summary>按纹理宽高比推算显示高度。</summary>
+        /// <param name="ids">需要处理的配置或资源标识集合。</param>
         private float TextureHeight(int[] ids) =>
             ids is { Length: > 0 } && MapTexture(ids[0]) is Texture2D texture ? texture.height / 100f : 0;
 
+        /// <summary>布局可横向滚动的雪景图层。</summary>
+        /// <param name="layer">承载此次绘制的图层。</param>
+        /// <param name="width">目标区域的宽度。</param>
+        /// <param name="height">目标区域的高度。</param>
+        /// <param name="scale">相对于基准大小的缩放。</param>
+        /// <param name="baseline">计算变化前的基准。</param>
+        /// <param name="repeatUnits">平铺重复使用的逻辑单位。</param>
+        /// <param name="position">目标在本坐标系或序列中的位置。</param>
         private static void LayoutSnowStrip(RawImage layer, float width, float height, float scale,
             float baseline, float repeatUnits, float position)
         {

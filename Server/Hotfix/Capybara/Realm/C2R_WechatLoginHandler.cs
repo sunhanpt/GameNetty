@@ -1,8 +1,13 @@
 namespace ET.Server
 {
+    /// <summary>在 Realm 处理微信登录请求并创建后续会话所需的响应。</summary>
     [MessageSessionHandler(SceneType.Realm)]
     public sealed class C2R_WechatLoginHandler : MessageSessionHandler<C2R_WechatLogin, R2C_Login>
     {
+        /// <summary>在 Realm 验证微信登录凭证并返回进服信息。</summary>
+        /// <param name="session">本次操作关联的会话。</param>
+        /// <param name="request">本次处理的请求。</param>
+        /// <param name="response">需要填充的协议响应。</param>
         protected override async ETTask Run(Session session, C2R_WechatLogin request, R2C_Login response)
         {
             if (session.GetComponent<SessionAcceptTimeoutComponent>() == null)

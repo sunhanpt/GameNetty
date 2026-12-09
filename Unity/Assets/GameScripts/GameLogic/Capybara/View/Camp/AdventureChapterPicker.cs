@@ -7,11 +7,15 @@ namespace CapybaraRebuild
 {
     public sealed partial class AdventureScreen
     {
+        /// <summary>区分章节选择器当前打开的详情页面。</summary>
         private enum ChapterPickerDetail { None, Milestones, Sweep }
 
+        /// <summary>当前预览的章节标识。</summary>
         private int previewChapterId;
+        /// <summary>章节选择页当前显示的详情类型。</summary>
         private ChapterPickerDetail chapterPickerDetail;
 
+        /// <summary>关闭章节选择并回到营地。</summary>
         private void CloseCampPicker()
         {
             campPicker = false;
@@ -19,6 +23,7 @@ namespace CapybaraRebuild
             Refresh();
         }
 
+        /// <summary>显示章节选择界面。</summary>
         private void DrawChapterPicker()
         {
             var chapters = game.Available.OrderByDescending(chapter => chapter.id).ToArray();
@@ -91,12 +96,16 @@ namespace CapybaraRebuild
             if (chapterPickerDetail == ChapterPickerDetail.Sweep) DrawChapterSweep(selected);
         }
 
+        /// <summary>切换所选章节的详情内容。</summary>
+        /// <param name="detail">选中的详情或进度说明。</param>
         private void ShowChapterPickerDetail(ChapterPickerDetail detail)
         {
             chapterPickerDetail = detail;
             Refresh(true);
         }
 
+        /// <summary>展示章节各进度节点的奖励。</summary>
+        /// <param name="chapter">对应的冒险章节。</param>
         private void DrawChapterMilestones(Chapter chapter)
         {
             var panel = CampCollectionDialog("里程碑奖励", "ChapterMilestones",
@@ -113,6 +122,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>展示章节扫荡条件与操作入口。</summary>
+        /// <param name="chapter">对应的冒险章节。</param>
         private void DrawChapterSweep(Chapter chapter)
         {
             var panel = CampCollectionDialog("确认扫荡", "ChapterSweep",

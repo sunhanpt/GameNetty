@@ -7,6 +7,10 @@ namespace CapybaraRebuild
     /// <summary>把 Luban 生成类型映射为玩法可读的数据。单例数值直接读取，多行表保留索引和解码函数。</summary>
     internal static class AdventureConfigMapping
     {
+        /// <summary>组装 GameData。单值表在此读取，行表只绑定索引和解码函数，访问具体行时再创建玩法对象。</summary>
+        /// <param name="source">当前版本的表目录及其行索引。</param>
+        /// <param name="stops">离线旅途停靠点配置。</param>
+        /// <param name="models">可用的模型配置集合。</param>
         internal static GameData Create(AdventureConfigIndex source, Config.OfflineJourneyStops stops, Config.JourneyEventModels models) =>
             new GameData
             {
@@ -52,6 +56,8 @@ namespace CapybaraRebuild
                 challengeHeaders = source.ChallengeHeaders
             };
 
+        /// <summary>把配置中的整数序列转换成运行时数组。</summary>
+        /// <param name="buffer">存放读写中间结果的缓冲区。</param>
         private static int[] ReadInts(ByteBuf buffer)
         {
             var values = new int[buffer.ReadSize()];
@@ -59,6 +65,8 @@ namespace CapybaraRebuild
             return values;
         }
 
+        /// <summary>映射活跃度门槛和对应奖品，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 ActivityReward 记录。</param>
         private static ActivityReward Convert(Config.ActivityReward source) =>
             new ActivityReward
             {
@@ -67,6 +75,8 @@ namespace CapybaraRebuild
                 prizes = source.Prizes.Select(Convert).ToArray(),
             };
 
+        /// <summary>映射营地商品、宝箱和装备目录，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 CampCatalog 记录。</param>
         private static CampCatalog Convert(Config.CampCatalog source) =>
             new CampCatalog
             {
@@ -79,6 +89,8 @@ namespace CapybaraRebuild
                 gemShopUnlock = Convert(source.GemShopUnlock),
             };
 
+        /// <summary>映射礼包的章节条件和奖励，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 CampGift 记录。</param>
         private static CampGift Convert(Config.CampGift source) =>
             new CampGift
             {
@@ -88,6 +100,8 @@ namespace CapybaraRebuild
                 rewards = source.Rewards.Select(Convert).ToArray(),
             };
 
+        /// <summary>映射挑战的入场条件、波次和奖品，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Challenge 记录。</param>
         private static Challenge Convert(Config.Challenge source) =>
             new Challenge
             {
@@ -114,6 +128,8 @@ namespace CapybaraRebuild
                 prizes = source.Prizes.Select(Convert).ToArray(),
             };
 
+        /// <summary>映射挑战的候选规模、可选次数及轮数，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 ChallengeOffer 记录。</param>
         private static ChallengeOffer Convert(Config.ChallengeOffer source) =>
             new ChallengeOffer
             {
@@ -125,6 +141,8 @@ namespace CapybaraRebuild
                 season = source.Season,
             };
 
+        /// <summary>映射挑战选项及关联的敌人、事件和技能标识，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 ChallengeOption 记录。</param>
         private static ChallengeOption Convert(Config.ChallengeOption source) =>
             new ChallengeOption
             {
@@ -136,6 +154,8 @@ namespace CapybaraRebuild
                 buildId = source.BuildId,
             };
 
+        /// <summary>映射波次中的阵容、事件和选项，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 ChallengeWave 记录。</param>
         private static ChallengeWave Convert(Config.ChallengeWave source) =>
             new ChallengeWave
             {
@@ -149,6 +169,8 @@ namespace CapybaraRebuild
                 prizes = source.Prizes?.Values?.Select(Convert).ToArray(),
             };
 
+        /// <summary>映射章节的事件队列、战斗参数和奖励，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Chapter 记录。</param>
         private static Chapter Convert(Config.Chapter source) =>
             new Chapter
             {
@@ -180,6 +202,8 @@ namespace CapybaraRebuild
                 queue = source.Queue.Select(Convert).ToArray(),
             };
 
+        /// <summary>映射地图的图层资源和视差参数，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 ChapterMap 记录。</param>
         private static ChapterMap Convert(Config.ChapterMap source) =>
             new ChapterMap
             {
@@ -194,6 +218,8 @@ namespace CapybaraRebuild
                 hasArt = source.HasArt,
             };
 
+        /// <summary>映射掉落组和奖励明细，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Drop 记录。</param>
         private static Drop Convert(Config.Drop source) =>
             new Drop
             {
@@ -201,6 +227,8 @@ namespace CapybaraRebuild
                 rewards = source.Rewards.Select(Convert).ToArray(),
             };
 
+        /// <summary>映射按敌方人数区分的战斗属性，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 EnemyNumberAttributes 记录。</param>
         private static EnemyNumberAttributes Convert(Config.EnemyNumberAttributes source) =>
             new EnemyNumberAttributes
             {
@@ -210,6 +238,8 @@ namespace CapybaraRebuild
                 bossAttr = source.BossAttr,
             };
 
+        /// <summary>映射重试战斗时的阈值和属性加成，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 EnemyRetry 记录。</param>
         private static EnemyRetry Convert(Config.EnemyRetry source) =>
             new EnemyRetry
             {
@@ -218,6 +248,8 @@ namespace CapybaraRebuild
                 maximum = source.Maximum,
             };
 
+        /// <summary>映射装备宝箱价格、首抽和概率配置，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 EquipmentChest 记录。</param>
         private static EquipmentChest Convert(Config.EquipmentChest source) =>
             new EquipmentChest
             {
@@ -234,6 +266,8 @@ namespace CapybaraRebuild
                 rates = source.Rates.Select(Convert).ToArray(),
             };
 
+        /// <summary>映射装备的槽位类别、品质和属性，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 EquipmentItem 记录。</param>
         private static EquipmentItem Convert(Config.EquipmentItem source) =>
             new EquipmentItem
             {
@@ -245,6 +279,8 @@ namespace CapybaraRebuild
                 attributes = source.Attributes,
             };
 
+        /// <summary>映射事件美术及其关联的战斗和转盘，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 EventResource 记录。</param>
         private static EventResource Convert(Config.EventResource source) =>
             new EventResource
             {
@@ -259,6 +295,8 @@ namespace CapybaraRebuild
                 multiWave = source.MultiWave ?? false,
             };
 
+        /// <summary>映射事件类型和候选资源，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 EventType 记录。</param>
         private static EventType Convert(Config.EventType source) =>
             new EventType
             {
@@ -267,6 +305,8 @@ namespace CapybaraRebuild
                 resources = source.Resources,
             };
 
+        /// <summary>映射经验组各等级的升级需求，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Experience 记录。</param>
         private static Experience Convert(Config.Experience source) =>
             new Experience
             {
@@ -276,6 +316,8 @@ namespace CapybaraRebuild
                 expToNext = source.ExpToNext,
             };
 
+        /// <summary>映射装备等级的名称和属性，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Gear 记录。</param>
         private static Gear Convert(Config.Gear source) =>
             new Gear
             {
@@ -284,6 +326,8 @@ namespace CapybaraRebuild
                 attributes = source.Attributes,
             };
 
+        /// <summary>映射道具标识和显示名称，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Item 记录。</param>
         private static Item Convert(Config.Item source) =>
             new Item
             {
@@ -291,6 +335,8 @@ namespace CapybaraRebuild
                 name = source.Name,
             };
 
+        /// <summary>映射旅途事件、模型及水陆地图之间的绑定，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 JourneyEventModels 记录。</param>
         private static JourneyEventModels Convert(Config.JourneyEventModels source) =>
             new JourneyEventModels
             {
@@ -301,6 +347,8 @@ namespace CapybaraRebuild
                 seaMapIds = source.SeaMapIds,
             };
 
+        /// <summary>映射模型显示范围和水陆布局偏移，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 JourneyModel 记录。</param>
         private static JourneyModel Convert(Config.JourneyModel source) =>
             new JourneyModel
             {
@@ -316,6 +364,8 @@ namespace CapybaraRebuild
                 artBounds = Convert(source.ArtBounds),
             };
 
+        /// <summary>映射事件资源到模型标识的关系，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 JourneyModelBinding 记录。</param>
         private static JourneyModelBinding Convert(Config.JourneyModelBinding source) =>
             new JourneyModelBinding
             {
@@ -323,6 +373,8 @@ namespace CapybaraRebuild
                 modelId = source.ModelId,
             };
 
+        /// <summary>映射模型边界的位置与尺寸，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 JourneyModelBounds 记录。</param>
         private static JourneyModelBounds Convert(Config.JourneyModelBounds source) =>
             source == null ? null : new JourneyModelBounds
             {
@@ -332,6 +384,8 @@ namespace CapybaraRebuild
                 height = source.Height,
             };
 
+        /// <summary>映射战斗成员的属性、模型和攻击表现，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Member 记录。</param>
         private static Member Convert(Config.Member source) =>
             new Member
             {
@@ -346,6 +400,8 @@ namespace CapybaraRebuild
                 rangedAttack = source.RangedAttack,
             };
 
+        /// <summary>映射敌方阵容、站位和入战模式，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Monster 记录。</param>
         private static Monster Convert(Config.Monster source) =>
             new Monster
             {
@@ -359,6 +415,8 @@ namespace CapybaraRebuild
                 slots = source.Slots,
             };
 
+        /// <summary>映射离线旅途停靠条件和钓鱼地图，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 OfflineJourneyStops 记录。</param>
         private static OfflineJourneyStops Convert(Config.OfflineJourneyStops source) =>
             new OfflineJourneyStops
             {
@@ -368,6 +426,8 @@ namespace CapybaraRebuild
                 fishingMaps = source.FishingMaps,
             };
 
+        /// <summary>映射宠物及其关联的战斗成员，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Pet 记录。</param>
         private static Pet Convert(Config.Pet source) =>
             new Pet
             {
@@ -376,6 +436,8 @@ namespace CapybaraRebuild
                 name = source.Name,
             };
 
+        /// <summary>映射旅途日期范围与候选队列，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 QueueBand 记录。</param>
         private static QueueBand Convert(Config.QueueBand source) =>
             new QueueBand
             {
@@ -384,6 +446,8 @@ namespace CapybaraRebuild
                 entries = source.Entries.Select(Convert).ToArray(),
             };
 
+        /// <summary>映射队列中的事件标识和数量，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 QueueEntry 记录。</param>
         private static QueueEntry Convert(Config.QueueEntry source) =>
             new QueueEntry
             {
@@ -391,6 +455,8 @@ namespace CapybaraRebuild
                 count = source.Count,
             };
 
+        /// <summary>映射数值区间的上下界，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Range 记录。</param>
         private static Range Convert(Config.Range source) =>
             new Range
             {
@@ -398,6 +464,8 @@ namespace CapybaraRebuild
                 max = source.Max,
             };
 
+        /// <summary>映射可复现开场所需的种子和事件节点，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 RecordedOpening 记录。</param>
         private static RecordedOpening Convert(Config.RecordedOpening source) =>
             new RecordedOpening
             {
@@ -412,6 +480,8 @@ namespace CapybaraRebuild
                 battleEvent = source.BattleEvent,
             };
 
+        /// <summary>映射藏品类别、道具和属性，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Relic 记录。</param>
         private static Relic Convert(Config.Relic source) =>
             new Relic
             {
@@ -422,6 +492,8 @@ namespace CapybaraRebuild
                 attributes = source.Attributes,
             };
 
+        /// <summary>映射单项奖品的标识、份数和权重配置，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Reward 记录。</param>
         private static Reward Convert(Config.Reward source) =>
             new Reward
             {
@@ -430,6 +502,8 @@ namespace CapybaraRebuild
                 rate = source.Rate ?? 0,
             };
 
+        /// <summary>映射技能前置条件、抽取权重和效果，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Skill 记录。</param>
         private static Skill Convert(Config.Skill source) =>
             new Skill
             {
@@ -462,6 +536,8 @@ namespace CapybaraRebuild
                 badge = source.Badge,
             };
 
+        /// <summary>映射解锁所需的章节和天数，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 StageGate 记录。</param>
         private static StageGate Convert(Config.StageGate source) =>
             new StageGate
             {
@@ -469,6 +545,8 @@ namespace CapybaraRebuild
                 stage = source.Stage,
             };
 
+        /// <summary>映射属性选项及其抽取权重，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Stat 记录。</param>
         private static Stat Convert(Config.Stat source) =>
             new Stat
             {
@@ -477,6 +555,8 @@ namespace CapybaraRebuild
                 attributes = source.Attributes,
             };
 
+        /// <summary>映射天赋培养条件和成长属性，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Talent 记录。</param>
         private static Talent Convert(Config.Talent source) =>
             new Talent
             {
@@ -491,6 +571,8 @@ namespace CapybaraRebuild
                 description = source.Description,
             };
 
+        /// <summary>映射培养里程碑的进阶与奖励，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 TalentMilestone 记录。</param>
         private static TalentMilestone Convert(Config.TalentMilestone source) =>
             new TalentMilestone
             {
@@ -503,6 +585,8 @@ namespace CapybaraRebuild
                 description = source.Description,
             };
 
+        /// <summary>映射天赋阶位覆盖的等级区间，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 TalentRank 记录。</param>
         private static TalentRank Convert(Config.TalentRank source) =>
             new TalentRank
             {
@@ -511,6 +595,8 @@ namespace CapybaraRebuild
                 name = source.Name,
             };
 
+        /// <summary>映射爬塔楼层条件和宝箱奖励，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 TowerChest 记录。</param>
         private static TowerChest Convert(Config.TowerChest source) =>
             new TowerChest
             {
@@ -520,6 +606,8 @@ namespace CapybaraRebuild
                 reward = Convert(source.Reward),
             };
 
+        /// <summary>映射升级所附加的攻防和其他属性，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 Upgrade 记录。</param>
         private static Upgrade Convert(Config.Upgrade source) =>
             new Upgrade
             {
@@ -530,6 +618,8 @@ namespace CapybaraRebuild
                 attr = source.Attr,
             };
 
+        /// <summary>映射转盘偏移角与各个奖励扇区，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 WheelDefinition 记录。</param>
         private static WheelDefinition Convert(Config.WheelDefinition source) =>
             new WheelDefinition
             {
@@ -538,6 +628,8 @@ namespace CapybaraRebuild
                 rewards = source.Rewards.Select(Convert).ToArray(),
             };
 
+        /// <summary>映射转盘奖励的抽取权重和扇区显示设置，供玩法层读取。</summary>
+        /// <param name="source">Luban 解码得到的 WheelReward 记录。</param>
         private static WheelReward Convert(Config.WheelReward source) =>
             new WheelReward
             {

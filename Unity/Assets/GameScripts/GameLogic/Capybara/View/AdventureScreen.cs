@@ -14,51 +14,95 @@ namespace CapybaraRebuild
     /// <summary>冒险场景的界面入口，根据会话状态切换营地、旅途及战斗界面，协调命令提交和战报播放。</summary>
     public sealed partial class AdventureScreen : MonoBehaviour
     {
+        /// <summary>界面当前读取和操作的冒险实例。</summary>
         private Adventure game;
+        /// <summary>承载冒险界面的画布。</summary>
         [SerializeField] private Canvas canvas=null;
+        /// <summary>控制画布缩放的组件。</summary>
         [SerializeField] private CanvasScaler scaler=null;
+        /// <summary>竖屏内容容器。</summary>
         [SerializeField] private RectTransform portrait=null;
+        /// <summary>播放旅程音效的音源。</summary>
         [SerializeField] private AudioSource audioSource=null;
+        /// <summary>承载弹窗与覆盖层的节点。</summary>
         private RectTransform overlay;
+        /// <summary>逻辑输出画面的宽度与高度。</summary>
         public const int OutputWidth=1080, OutputHeight=1920;
+        /// <summary>界面布局采用的参考宽高。</summary>
         public const int ReferenceWidth=604, ReferenceHeight=1080;
+        /// <summary>竖屏布局的目标宽高比。</summary>
         private const float PortraitAspect=(float)OutputWidth/OutputHeight;
+        /// <summary>上次布局的屏幕尺寸与当前战斗播放速度。</summary>
         private int lastWidth, lastHeight, speed=1;
+        /// <summary>上次布局使用的画布缩放。</summary>
         private float lastCanvasScale;
+        /// <summary>上次布局采用的屏幕安全区域。</summary>
         private Rect lastSafeArea;
+        /// <summary>当前营地选择弹层。</summary>
         private bool campPicker;
+        /// <summary>动态界面沿用的字体。</summary>
         private Font font;
+        /// <summary>旅途及营地的世界表现控制器。</summary>
         private WorldView world;
+        /// <summary>正在运行的营地美术预热协程。</summary>
         private Coroutine campWarmup;
+        /// <summary>旅途资源是否已经预热。</summary>
         private bool journeyWarmed;
+        /// <summary>是否已经发起战斗资源预热。</summary>
         private bool battleWarmupStarted;
+        /// <summary>安排清理营地多余场景资源的帧标记。</summary>
         private int campTrimFrame = -1;
+        /// <summary>上次营地展示的地图。</summary>
         private int? lastCampMap;
+        /// <summary>当前资源准备进度提示。</summary>
         private Text assetStatus;
+        /// <summary>界面操作占用、战斗暂停及回放进行中的标记。</summary>
         private bool busy, paused, playingBattle;
+        /// <summary>显示回合、倍速、伤害、生命数值与百分比的文字控件。</summary>
         private Text roundCaption, speedCaption, damageCaption, healthCaption, healthPercent;
+        /// <summary>显示经验、攻击和防御的文字控件。</summary>
         private Text experienceCaption, attackCaption, defenceCaption;
+        /// <summary>战斗进度提示的点状控件。</summary>
         private Text battleDots;
+        /// <summary>战斗提示动画的计时。</summary>
         private float battleDotsTime;
+        /// <summary>战斗信息栏节点。</summary>
         private RectTransform battleHeader;
+        /// <summary>生命条填充图像。</summary>
         private Image healthFill;
+        /// <summary>经验条填充图像。</summary>
         private Image experienceFill;
+        /// <summary>血条上限、当前显示值及本次过渡的起止生命值。</summary>
         private int displayedMaxHp, displayedHp, previousHp, targetHp;
+        /// <summary>血条数值过渡的已用时长。</summary>
         private float healthChangeElapsed;
+        /// <summary>一次生命值变化动画的时长。</summary>
         private const float HealthChangeDuration=.45f;
+        /// <summary>战斗播放等待的时间步长。</summary>
         private float BattleTimeStep => paused?0:Time.unscaledDeltaTime*speed;
+        /// <summary>营地挑战入口的界面状态。</summary>
         private bool campChallenges;
+        /// <summary>当前选中的挑战页签。</summary>
         private int challengeTab=1;
+        /// <summary>刷新前保存的列表位置。</summary>
         private float scrollPosition=1;
+        /// <summary>当前页面的滚动容器。</summary>
         private ScrollRect currentScroll;
+        /// <summary>旅途日志的滚动容器。</summary>
         private ScrollRect journalScroll;
+        /// <summary>待展示的操作失败信息。</summary>
         private string error;
 
+        /// <summary>正文使用的深色。</summary>
         private static readonly Color Ink=Tint(0x273736);
+        /// <summary>浅色内容背景。</summary>
         private static readonly Color Paper=Tint(0xFFF3D9);
+        /// <summary>强调数值或标题的金色。</summary>
         private static readonly Color Gold=Tint(0xF8CA75);
+        /// <summary>浅色文字和图像的基色。</summary>
         private static readonly Color White=Tint(0xFFF8E8);
 
+        /// <summary>绑定场景和预制体中的界面控件，建立首次绘制所需状态。</summary>
         private void InitializeView()
         {
             if(world!=null) return;
@@ -80,6 +124,7 @@ namespace CapybaraRebuild
             world=new WorldView(portrait,font);
         }
 
+        /// <summary>初始化冒险界面并显示当前存档所在页面。</summary>
         private async void Start()
         {
             if (game != null) return;
@@ -98,6 +143,7 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>每帧推进场景表现、界面动画和待处理的交互。</summary>
         private void Update()
         {
             if(world==null) return;
@@ -141,6 +187,8 @@ namespace CapybaraRebuild
             ) StartCoroutine(PlayRound());
         }
 
+        /// <summary>按最新玩法阶段重新绘制当前页面。</summary>
+        /// <param name="preserveScroll">刷新后是否保留原有阅读位置。</param>
         private void Refresh(bool preserveScroll=false)
         {
             if(currentScroll!=null && preserveScroll) scrollPosition=currentScroll.verticalNormalizedPosition;
@@ -198,6 +246,7 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>预先准备战斗展示资源。</summary>
         private IEnumerator WarmBattle()
         {
             yield return null;
@@ -207,6 +256,7 @@ namespace CapybaraRebuild
             if (task.Exception != null) Debug.LogWarning(task.Exception.GetBaseException().Message);
         }
 
+        /// <summary>预先准备营地展示资源。</summary>
         private IEnumerator WarmCamp()
         {
             // Give the camp a frame to become visible and let the first user action take priority.
@@ -235,6 +285,8 @@ namespace CapybaraRebuild
             campWarmup = null;
         }
 
+        /// <summary>在前台操作期间显示资源准备状态。</summary>
+        /// <param name="message">要显示或返回的消息。</param>
         private void ShowAssetStatus(string message)
         {
             if (this == null) return;
@@ -250,6 +302,10 @@ namespace CapybaraRebuild
             assetStatus.text = message;
         }
 
+        /// <summary>等所需资源就绪后再执行打开界面的回调。</summary>
+        /// <param name="prepare">打开界面之前执行的资源准备操作。</param>
+        /// <param name="open">资源准备就绪后执行的打开操作。</param>
+        /// <param name="needCampProfile">是否需要获取完整营地档案。</param>
         private async void OpenWithAssets(Func<Task> prepare, Action open, bool needCampProfile = true)
         {
             if (busy) return;
@@ -285,9 +341,13 @@ namespace CapybaraRebuild
             if (source == overlay) open();
         }
 
+        /// <summary>等所需资源就绪后再执行打开界面的回调。</summary>
+        /// <param name="group">当前条目的分组。</param>
+        /// <param name="open">资源准备就绪后执行的打开操作。</param>
         private void OpenWithAssets(UiGroup group, Action open) =>
             OpenWithAssets(() => PrepareUiAsync(group), open);
 
+        /// <summary>将存档操作的错误反馈到界面。</summary>
         private void UpdateSaveError()
         {
             if(error==null) return;
@@ -299,10 +359,20 @@ namespace CapybaraRebuild
             UiChild(recovery,"Back to login").GetComponent<Button>().onClick.AddListener(LeaveAdventure);
         }
 
+        /// <summary>从界面发起玩法操作并安排结果展示。</summary>
+        /// <param name="action">本次要处理的动作。</param>
+        /// <param name="id">目标条目的标识。</param>
+        /// <param name="option">命令的附加选项，含义由动作类型决定。</param>
+        /// <param name="preserveScroll">刷新后是否保留原有阅读位置。</param>
+        /// <param name="onSuccess">结果成功并可展示时执行的回调。</param>
         private void Change(JourneyAction action, int id=0, int option=0, bool preserveScroll=false,
             Action<AdventureResult> onSuccess=null) =>
             Change(new AdventureCommand(action,id,option),preserveScroll,onSuccess);
 
+        /// <summary>从界面发起玩法操作并安排结果展示。</summary>
+        /// <param name="command">一次冒险玩法命令及其输入。</param>
+        /// <param name="preserveScroll">刷新后是否保留原有阅读位置。</param>
+        /// <param name="onSuccess">结果成功并可展示时执行的回调。</param>
         private void Change(AdventureCommand command,bool preserveScroll=false,Action<AdventureResult> onSuccess=null)
         {
             if(busy || syncRequired) return;
@@ -314,6 +384,10 @@ namespace CapybaraRebuild
             StartCoroutine(ChangeRoutine(command,preserveScroll,onSuccess));
         }
 
+        /// <summary>在协程中等待命令结果并刷新界面。</summary>
+        /// <param name="command">一次冒险玩法命令及其输入。</param>
+        /// <param name="preserveScroll">刷新后是否保留原有阅读位置。</param>
+        /// <param name="onSuccess">结果成功并可展示时执行的回调。</param>
         private IEnumerator ChangeRoutine(AdventureCommand command,bool preserveScroll,Action<AdventureResult> onSuccess)
         {
             busy=true;
@@ -328,6 +402,7 @@ namespace CapybaraRebuild
             else Refresh(preserveScroll);
         }
 
+        /// <summary>重置再次进入营地时使用的界面状态。</summary>
         private void ResetCampView()
         {
             campMore=campPicker=campChallenges=campProfile=campRewards=false;
@@ -335,6 +410,7 @@ namespace CapybaraRebuild
             campPageDialog=null;
         }
 
+        /// <summary>根据可用屏幕区域更新竖屏布局。</summary>
         private void LayoutPortrait()
         {
             bool journalAtBottom=journalScroll!=null && journalEntrance==null &&
@@ -358,6 +434,7 @@ namespace CapybaraRebuild
             if(journalAtBottom) journalScroll.verticalNormalizedPosition=0;
         }
 
+        /// <summary>展示玩家当前的营地页。</summary>
         private void DrawCamp()
         {
             var chapter=game.CampChapter;
@@ -392,6 +469,8 @@ namespace CapybaraRebuild
             CampChallenges(panel);
         }
 
+        /// <summary>在营地面板展示当前可用的挑战入口。</summary>
+        /// <param name="panel">承载本次界面内容的面板。</param>
         private void CampChallenges(RectTransform panel)
         {
             for(int mode=1;mode<=8;mode++)
@@ -427,6 +506,7 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>根据旅程阶段更新场景、状态栏与操作按钮。</summary>
         private void DrawJourney()
         {
             DrawPlayerHud(false);
@@ -527,6 +607,10 @@ namespace CapybaraRebuild
             else JourneyButton("下一天",()=>StartCoroutine(Walk()),false);
         }
 
+        /// <summary>绑定按钮文字、可用状态与点击回调。</summary>
+        /// <param name="image">要更新的图像控件。</param>
+        /// <param name="action">本次要处理的动作。</param>
+        /// <param name="enabled">是否启用该项功能或显示。</param>
         private static Button BindButton(Graphic image,Action action,bool enabled=true)
         {
             image.raycastTarget=true;
@@ -536,6 +620,12 @@ namespace CapybaraRebuild
             return button;
         }
 
+        /// <summary>绑定当前旅程选择项的显示和行为。</summary>
+        /// <param name="controls">参与绑定的一组显示或交互控件。</param>
+        /// <param name="side">所在侧或对应边距。</param>
+        /// <param name="label">显示标签或文字控件。</param>
+        /// <param name="action">本次要处理的动作。</param>
+        /// <param name="available">当前可用的条目或状态。</param>
         private static void BindJourneyChoice(RectTransform controls,string side,string label,Action action,bool available=true)
         {
             var face=UiChild(controls,side+"/Face");
@@ -545,6 +635,12 @@ namespace CapybaraRebuild
             button.onClick.AddListener(()=>action());
         }
 
+        /// <summary>生成当前阶段使用的旅程操作按钮。</summary>
+        /// <param name="label">显示标签或文字控件。</param>
+        /// <param name="action">本次要处理的动作。</param>
+        /// <param name="battle">是否采用战斗状态。</param>
+        /// <param name="ongoing">当前是否仍在进行中。</param>
+        /// <param name="rest">休整或剩余部分的输入。</param>
         private void JourneyButton(string label,Action action,bool battle,bool ongoing=false,bool rest=false)
         {
             var root=InstantiateUi("Widgets/JourneyAction",overlay);
@@ -567,6 +663,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>根据当前生命值更新血条和数值。</summary>
+        /// <param name="health">参与展示或结算的生命值。</param>
         private void UpdateJourneyHealth(int health)
         {
             displayedHp=health;
@@ -576,6 +674,7 @@ namespace CapybaraRebuild
             healthFill.fillAmount=fraction;
         }
 
+        /// <summary>播放行进过程并等待下一个旅途节点。</summary>
         private IEnumerator Walk()
         {
             if(busy || syncRequired || game.Phase!=Phase.Trail) yield break;
@@ -596,6 +695,9 @@ namespace CapybaraRebuild
             Refresh();
         }
 
+        /// <summary>结算本次旅途事件并准备对应的日志表现。</summary>
+        /// <param name="command">一次冒险玩法命令及其输入。</param>
+        /// <param name="completed">成功接纳结果后执行的界面回调。</param>
         private IEnumerator ResolveForJournal(AdventureCommand command,Action<AdventureResult> completed=null)
         {
             FollowLatestJournal();
@@ -607,18 +709,22 @@ namespace CapybaraRebuild
             });
         }
 
+        /// <summary>切换战斗回放的暂停状态。</summary>
         private void ToggleBattlePause()
         {
             paused=!paused;
             if(roundCaption!=null) roundCaption.text=paused?"暂停":$"回合 {Math.Max(1,game.Run.round)}/{game.RoundLimit}";
         }
 
+        /// <summary>切换回合演出的播放速度。</summary>
         private void ToggleBattleSpeed()
         {
             speed=speed==1?2:1;
             speedCaption.text="x"+speed;
         }
 
+        /// <summary>按战斗播放速度等待指定时长，并处理暂停。</summary>
+        /// <param name="seconds">等待或演出的时长，单位为秒。</param>
         private IEnumerator WaitForBattle(float seconds)
         {
             while(seconds>0)
@@ -702,14 +808,19 @@ namespace CapybaraRebuild
             else Refresh();
         }
 
+        /// <summary>播放当前旅程事件对应的声音。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
         private void PlayJourneyAudio(string name)
         {
             var clip = GameAssets.Load<AudioClip>("Audio/" + name);
             if (clip != null) audioSource.PlayOneShot(clip);
         }
 
+        /// <summary>创建并挂载当前界面的弹窗预制体。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
         private RectTransform Modal(string name) => UiChild(LoadView(name,overlay),"Content");
 
+        /// <summary>显示本局冒险结算。</summary>
         private void DrawResult()
         {
             var run=game.Run;
@@ -728,6 +839,7 @@ namespace CapybaraRebuild
             UiChild(panel,"Return").GetComponent<Button>().onClick.AddListener(()=>Change(JourneyAction.ReturnToCamp));
         }
 
+        /// <summary>打开结束本次冒险的确认界面。</summary>
         private void OpenRetreat()
         {
             paused=true;
@@ -743,12 +855,18 @@ namespace CapybaraRebuild
 #endif
         }
 
+        /// <summary>恢复列表之前记录的滚动位置。</summary>
+        /// <param name="scroll">当前滚动控件或滚动状态。</param>
+        /// <param name="value">当前操作需要读取或应用的值。</param>
         private IEnumerator RestoreScroll(ScrollRect scroll,float value)
         {
             yield return null;
             if(scroll!=null) scroll.verticalNormalizedPosition=value;
         }
 
+        /// <summary>取得或创建列表中的一行布局。</summary>
+        /// <param name="list">承载或保存条目的列表。</param>
+        /// <param name="height">目标区域的高度。</param>
         private RectTransform Row(RectTransform list,int height)
         {
             var row=InstantiateUi("Widgets/ListRow",list);
@@ -756,6 +874,9 @@ namespace CapybaraRebuild
             return row;
         }
 
+        /// <summary>在列表中显示文字行。</summary>
+        /// <param name="list">承载或保存条目的列表。</param>
+        /// <param name="label">显示标签或文字控件。</param>
         private void LabelRow(RectTransform list,string label)
         {
             var row=InstantiateUi("Widgets/ListLabel",list);
@@ -764,12 +885,21 @@ namespace CapybaraRebuild
             text.text=FormatUiText(label);
         }
 
+        /// <summary>将一项可点击操作挂载到列表。</summary>
+        /// <param name="list">承载或保存条目的列表。</param>
+        /// <param name="label">显示标签或文字控件。</param>
+        /// <param name="action">本次要处理的动作。</param>
+        /// <param name="enabled">是否启用该项功能或显示。</param>
         private void ListButton(RectTransform list,string label,Action action,bool enabled)
         {
             var row=InstantiateUi("Widgets/ListAction",list);
             BindUiButton(row,label,action,enabled);
         }
 
+        /// <summary>为动态内容准备布局节点。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="bounds">用于定位或裁剪的边界。</param>
         internal static RectTransform NewRect(string name,RectTransform parent,(float x, float y, float right, float top) bounds)
         {
             var (x, y, right, top) = bounds;
@@ -779,11 +909,21 @@ namespace CapybaraRebuild
             return rt;
         }
 
+        /// <summary>从 Views 目录取得界面模板，在指定父节点下实例化并返回实例的 RectTransform。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
         internal static RectTransform LoadView(string name,RectTransform parent) => InstantiateUi("Views/"+name,parent);
 
+        /// <summary>从指定父节点取得命名子控件。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="path">要访问的文件或资源路径。</param>
         internal static RectTransform UiChild(RectTransform parent,string path) =>
             parent.Find(path) as RectTransform ?? throw new InvalidOperationException($"UI Prefab {parent.name} 缺少节点 {path}");
 
+        /// <summary>在指定父节点下实例化可复用的界面部件。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="path">要访问的文件或资源路径。</param>
+        /// <param name="name">需要查找或展示的名称。</param>
         internal static RectTransform MountPart(RectTransform parent,string path,string name=null)
         {
             int separator=path.IndexOf('/');
@@ -793,6 +933,10 @@ namespace CapybaraRebuild
             return instance;
         }
 
+        /// <summary>挂载面板预制体并设置布局。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="path">要访问的文件或资源路径。</param>
+        /// <param name="color">显示时采用的颜色。</param>
         internal static RectTransform MountPanel(RectTransform parent,string path,Color color)
         {
             var panel=MountPart(parent,path);
@@ -800,6 +944,16 @@ namespace CapybaraRebuild
             return panel;
         }
 
+        /// <summary>挂载文字部件并应用显示参数。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="path">要访问的文件或资源路径。</param>
+        /// <param name="value">当前操作需要读取或应用的值。</param>
+        /// <param name="size">目标元素的尺寸。</param>
+        /// <param name="color">显示时采用的颜色。</param>
+        /// <param name="alignment">文字或内容的对齐方式。</param>
+        /// <param name="style">当前控件或效果的样式。</param>
+        /// <param name="strokeAlpha">文字描边的透明度。</param>
+        /// <param name="selectedFont">此控件实际采用的字体。</param>
         internal static Text MountText(RectTransform parent,string path,string value=null,int? size=null,Color? color=null,
             TextAnchor? alignment=null,FontStyle? style=null,float? strokeAlpha=null,Font selectedFont=null)
         {
@@ -825,6 +979,13 @@ namespace CapybaraRebuild
             return text;
         }
 
+        /// <summary>挂载使用 Sprite 的图片部件。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="path">要访问的文件或资源路径。</param>
+        /// <param name="sprite">要绑定的精灵图像。</param>
+        /// <param name="sliced">是否按九宫格方式拉伸图像。</param>
+        /// <param name="viewportScale">从设计尺寸换算到视口的比例。</param>
+        /// <param name="color">显示时采用的颜色。</param>
         private Image MountSprite(RectTransform parent,string path,string sprite=null,bool sliced=false,bool viewportScale=false,Color? color=null)
         {
             var image=MountPart(parent,path).GetComponent<Image>();
@@ -834,6 +995,10 @@ namespace CapybaraRebuild
             return image;
         }
 
+        /// <summary>挂载显示纹理的 RawImage 部件。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="path">要访问的文件或资源路径。</param>
+        /// <param name="texture">需要绘制或采样的纹理。</param>
         internal static RawImage MountRaw(RectTransform parent,string path,Texture texture=null)
         {
             var image=MountPart(parent,path).GetComponent<RawImage>();
@@ -845,6 +1010,9 @@ namespace CapybaraRebuild
             return image;
         }
 
+        /// <summary>挂载用于容纳动态条目的列表。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="path">要访问的文件或资源路径。</param>
         private RectTransform MountList(RectTransform parent,string path)
         {
             currentScroll=MountPart(parent,path).GetComponent<ScrollRect>();
@@ -852,6 +1020,16 @@ namespace CapybaraRebuild
             return currentScroll.content;
         }
 
+        /// <summary>挂载按钮并绑定文字与交互。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="path">要访问的文件或资源路径。</param>
+        /// <param name="action">本次要处理的动作。</param>
+        /// <param name="enabled">是否启用该项功能或显示。</param>
+        /// <param name="label">显示标签或文字控件。</param>
+        /// <param name="name">需要查找或展示的名称。</param>
+        /// <param name="viewportScale">从设计尺寸换算到视口的比例。</param>
+        /// <param name="color">显示时采用的颜色。</param>
+        /// <param name="labelColor">标签文字的颜色。</param>
         private Button MountButton(RectTransform parent,string path,Action action,bool enabled=true,string label=null,string name=null,
             bool viewportScale=false,Color? color=null,Color? labelColor=null)
         {
@@ -870,8 +1048,11 @@ namespace CapybaraRebuild
             return button;
         }
 
+        /// <summary>按名称复用的界面模板。</summary>
         private static readonly Dictionary<string,RectTransform> UiPrefabs=new Dictionary<string,RectTransform>();
 
+        /// <summary>查找指定的界面模板。</summary>
+        /// <param name="path">要访问的文件或资源路径。</param>
         private static RectTransform UiTemplate(string path)
         {
             if(!UiPrefabs.TryGetValue(path,out var prefab) || prefab==null)
@@ -884,6 +1065,9 @@ namespace CapybaraRebuild
             return prefab;
         }
 
+        /// <summary>将界面模板实例化到给定父节点。</summary>
+        /// <param name="path">要访问的文件或资源路径。</param>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
         internal static RectTransform InstantiateUi(string path,RectTransform parent)
         {
             var prefab=UiTemplate(path);
@@ -892,6 +1076,12 @@ namespace CapybaraRebuild
             return instance;
         }
 
+        /// <summary>设置界面部件的位置与尺寸。</summary>
+        /// <param name="rt">参与布局的 RectTransform。</param>
+        /// <param name="x">横向位置或偏移。</param>
+        /// <param name="y">纵向位置或偏移。</param>
+        /// <param name="right">布局的右侧边界。</param>
+        /// <param name="top">布局的上侧边界。</param>
         private static void PlaceUi(RectTransform rt,float x,float y,float right,float top)
         {
             rt.anchorMin=new Vector2(x,y);
@@ -900,8 +1090,14 @@ namespace CapybaraRebuild
             rt.offsetMax=Vector2.zero;
         }
 
+        /// <summary>更新界面图形的着色。</summary>
+        /// <param name="rgb">颜色的 RGB 分量。</param>
         internal static Color Tint(int rgb)=>new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
 
+        /// <summary>配置面板的布局和外观。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="color">显示时采用的颜色。</param>
+        /// <param name="bounds">用于定位或裁剪的边界。</param>
         internal static RectTransform Panel(RectTransform parent,Color color,(float x, float y, float right, float top) bounds)
         {
             var (x, y, right, top) = bounds;
@@ -913,6 +1109,10 @@ namespace CapybaraRebuild
             return rt;
         }
 
+        /// <summary>在指定布局位置显示图像。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="texture">需要绘制或采样的纹理。</param>
+        /// <param name="bounds">用于定位或裁剪的边界。</param>
         internal static RawImage ImageAt(RectTransform parent,Texture texture,(float x, float y, float right, float top) bounds)
         {
             var (x, y, right, top) = bounds;
@@ -926,9 +1126,16 @@ namespace CapybaraRebuild
         }
 
         // Imported descriptions can contain escaped line breaks alongside rich-text tags.
+        /// <summary>设置文字控件的字体、对齐与显示样式。</summary>
+        /// <param name="text">要显示或格式化的文字。</param>
         private static string FormatUiText(string text) =>
             text?.Replace(@"\r\n","\n").Replace(@"\n","\n").Replace(@"\r","\n")??string.Empty;
 
+        /// <summary>将点击行为绑定到现有按钮。</summary>
+        /// <param name="node">当前操作的节点。</param>
+        /// <param name="label">显示标签或文字控件。</param>
+        /// <param name="action">本次要处理的动作。</param>
+        /// <param name="enabled">是否启用该项功能或显示。</param>
         private void BindUiButton(RectTransform node,string label,Action action,bool enabled)
         {
             var button=node.GetComponent<Button>();
@@ -940,14 +1147,21 @@ namespace CapybaraRebuild
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>选关菜单支持的调试模式。</summary>
         private static readonly int[] GmModes={0,1,2,3,4,5,6,8};
+        /// <summary>进入调试前保存的正常冒险实例。</summary>
         private Adventure normalAdventure;
+        /// <summary>调试菜单的界面节点。</summary>
         private RectTransform gmMenu;
+        /// <summary>打开调试菜单的待处理标记与正常冒险原有的暂停状态。</summary>
         private bool gmRequested, normalBattlePaused;
+        /// <summary>所选调试模式与进入调试前的战斗速度。</summary>
         private int gmMode, normalBattleSpeed;
 
+        /// <summary>记录打开调试选关界面的请求。</summary>
         private void RequestGmMenu() => gmRequested=true;
 
+        /// <summary>根据请求状态更新调试菜单。</summary>
         private void UpdateGmMenu()
         {
             if(Input.GetKeyDown(KeyCode.F10))
@@ -960,11 +1174,13 @@ namespace CapybaraRebuild
             OpenWithAssets(UiGroup.Developer, DrawGmMenu);
         }
 
+        /// <summary>绘制调试选关入口。</summary>
         private void DrawGmMenu()
         {
             EventSystem.current?.SetSelectedGameObject(null);
             gmMenu=LoadView("GmPicker",portrait);
             var panel=UiChild(gmMenu,"Content");
+            // 在调试面板的预制体层级中按名称查找按钮。
             Button Control(string name) => UiChild(panel,name).GetComponent<Button>();
             Control("Close").onClick.AddListener(CloseGmMenu);
             string session=normalAdventure==null?"从当前角色创建临时测试":
@@ -977,6 +1193,7 @@ namespace CapybaraRebuild
             var message=UiChild(panel,"Message").GetComponent<Text>();
             int page=0;
 
+            // 刷新调试选关的可选条目。
             void DrawRows()
             {
                 string query=search.text.Trim();
@@ -1033,6 +1250,7 @@ namespace CapybaraRebuild
             DrawRows();
         }
 
+        /// <summary>关闭调试菜单并恢复界面。</summary>
         private void CloseGmMenu()
         {
             var selected=EventSystem.current?.currentSelectedGameObject;
@@ -1043,6 +1261,9 @@ namespace CapybaraRebuild
             gmMenu=null;
         }
 
+        /// <summary>进入选定的调试关卡。</summary>
+        /// <param name="id">目标条目的标识。</param>
+        /// <param name="seed">用于复现随机序列的种子。</param>
         private async void StartGmRun(int id,int seed)
         {
             if(busy) return;
@@ -1085,6 +1306,7 @@ namespace CapybaraRebuild
             SwitchGmAdventure(test);
         }
 
+        /// <summary>退出调试冒险并恢复正常冒险状态。</summary>
         private void ExitGmRun()
         {
             if(busy) return;
@@ -1097,6 +1319,8 @@ namespace CapybaraRebuild
             SwitchGmAdventure(normal);
         }
 
+        /// <summary>切换调试期间界面所使用的冒险实例。</summary>
+        /// <param name="adventure">承载本局状态与规则的冒险实例。</param>
         private void SwitchGmAdventure(Adventure adventure)
         {
             journalPreviousStats=null;

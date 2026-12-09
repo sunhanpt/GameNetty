@@ -2,22 +2,29 @@
 
 namespace ET
 {
+    /// <summary>管理玩家登录期间的网络 Fiber，并转发主逻辑发起的消息。</summary>
     [EntitySystemOf(typeof(ClientSenderComponent))]
     [FriendOf(typeof(ClientSenderComponent))]
     public static partial class ClientSenderComponentSystem
     {
+        /// <summary>响应 ET 组件创建，网络 Fiber 延后到登录时创建。</summary>
+        /// <param name="self">当前主 Fiber 的客户端消息发送组件。</param>
         [EntitySystem]
         private static void Awake(this ClientSenderComponent self)
         {
 
         }
         
+        /// <summary>组件销毁时安排移除关联的网络 Fiber。</summary>
+        /// <param name="self">当前主 Fiber 的客户端消息发送组件。</param>
         [EntitySystem]
         private static void Destroy(this ClientSenderComponent self)
         {
             self.RemoveFiberAsync().Coroutine();
         }
 
+        /// <summary>先清除已登记的 Fiber ID，再等待调度器移除旧 Fiber。</summary>
+        /// <param name="self">当前主 Fiber 的客户端消息发送组件。</param>
         private static async ETTask RemoveFiberAsync(this ClientSenderComponent self)
         {
             if (self.fiberId == 0)
@@ -30,12 +37,18 @@ namespace ET
             await FiberManager.Instance.Remove(fiberId);
         }
 
+        /// <summary>等待网络 Fiber 退出后释放发送组件。</summary>
+        /// <param name="self">当前主 Fiber 的客户端消息发送组件。</param>
         public static async ETTask DisposeAsync(this ClientSenderComponent self)
         {
             await self.RemoveFiberAsync();
             self.Dispose();
         }
 
+        /// <summary>创建网络 Fiber 并办理登录；组件提前销毁时回收新建 Fiber。</summary>
+        /// <param name="self">当前主 Fiber 的客户端消息发送组件。</param>
+        /// <param name="account">用于登录的游戏账号。</param>
+        /// <param name="password">账号登录凭证。</param>
         public static async ETTask<long> LoginAsync(this ClientSenderComponent self, string account, string password)
         {
             EntityRef<ClientSenderComponent> senderRef = self;
@@ -60,6 +73,9 @@ namespace ET
             return response.PlayerId;
         }
 
+        /// <summary>把无需等待响应的消息交给网络 Fiber 发送。</summary>
+        /// <param name="self">当前主 Fiber 的客户端消息发送组件。</param>
+        /// <param name="message">要显示或返回的消息。</param>
         public static void Send(this ClientSenderComponent self, IMessage message)
         {
             A2NetClient_Message a2NetClientMessage = A2NetClient_Message.Create();
@@ -67,6 +83,10 @@ namespace ET
             self.Root().GetComponent<ProcessInnerSender>().Send(self.netClientActorId, a2NetClientMessage);
         }                                   
 
+        /// <summary>在主 Fiber 等待网络 Fiber 转发的 RPC 结果。</summary>
+        /// <param name="self">当前主 Fiber 的客户端消息发送组件。</param>
+        /// <param name="request">本次处理的请求。</param>
+        /// <param name="needException">是否将响应中的业务错误转换为异常。</param>
         public static async ETTask<IResponse> Call(this ClientSenderComponent self, IRequest request, bool needException = true)
         {
             A2NetClient_Request a2NetClientRequest = A2NetClient_Request.Create();

@@ -1,7 +1,10 @@
 using CapybaraRebuild;
 
+/// <summary>对冒险配置、进度恢复和每日路线执行可重复的冒烟检查。</summary>
 internal static class CatalogSmoke
 {
+    /// <summary>遍历配置并验证可开局、每日轮换与存档恢复。</summary>
+    /// <param name="data">调用方提供的输入数据。</param>
     public static void Run(GameData data)
     {
         var day = new DateTime(2026, 11, 27);
@@ -63,6 +66,11 @@ internal static class CatalogSmoke
         Console.WriteLine($"PASS {resolvedMaps.Count} distinct maps resolved on chapter and challenge entry and daily segment changes.");
     }
 
+    /// <summary>验证每日路线的关卡轮换和地图选择。</summary>
+    /// <param name="data">调用方提供的输入数据。</param>
+    /// <param name="day">冒险天数或游戏日期。</param>
+    /// <param name="highest">已达到的最高进度。</param>
+    /// <param name="resolvedMaps">用于记录或检查解析结果的地图集合。</param>
     private static void CheckDailyRoute(GameData data, DateTime day, int highest, HashSet<int> resolvedMaps)
     {
         var game = new Adventure(data, new Save { profile = new Profile { highest = highest } }, null, () => day);
@@ -85,12 +93,19 @@ internal static class CatalogSmoke
         Console.WriteLine($"PASS all {data.dailyRoute.Length} daily expedition segments loaded and restored.");
     }
 
+    /// <summary>计算测试指定轮换位置使用的日期。</summary>
+    /// <param name="day">冒险天数或游戏日期。</param>
+    /// <param name="index">目标条目在当前序列中的位置。</param>
+    /// <param name="count">需要处理的条目数量。</param>
     private static DateTime RotationDay(DateTime day, int index, int count)
     {
         int current = (int)(day.Ticks / TimeSpan.TicksPerDay % count);
         return day.AddDays((index - current + count) % count);
     }
 
+    /// <summary>推进测试用冒险至首个可检查的阶段。</summary>
+    /// <param name="game">当前使用的冒险逻辑实例。</param>
+    /// <param name="label">显示标签或文字控件。</param>
     private static void EnterFirstStage(Adventure game, string label)
     {
         for (int picks = 0; game.Phase == Phase.Skill && picks < 20; picks++)
@@ -108,6 +123,11 @@ internal static class CatalogSmoke
         Require(battle?.round?.actions?.Length > 0, label, "first battle round");
     }
 
+    /// <summary>验证冒险状态保存后能恢复到预期进度。</summary>
+    /// <param name="data">调用方提供的输入数据。</param>
+    /// <param name="game">当前使用的冒险逻辑实例。</param>
+    /// <param name="day">冒险天数或游戏日期。</param>
+    /// <param name="label">显示标签或文字控件。</param>
     private static void CheckRestore(GameData data, Adventure game, DateTime day, string label)
     {
         string snapshot = AdventureCatalog.Write(game.Save);
@@ -117,6 +137,10 @@ internal static class CatalogSmoke
             restored.ActiveChallenge?.id == game.ActiveChallenge?.id && restored.Map?.id == game.Map?.id, label, "snapshot restored");
     }
 
+    /// <summary>检查配置冒烟测试的断言并标识失败用例。</summary>
+    /// <param name="condition">预期为真的检查条件。</param>
+    /// <param name="label">显示标签或文字控件。</param>
+    /// <param name="check">失败时用于识别断言的检查项。</param>
     private static void Require(bool condition, string label, string check)
     {
         if (!condition) throw new InvalidOperationException($"{label} failed {check}.");

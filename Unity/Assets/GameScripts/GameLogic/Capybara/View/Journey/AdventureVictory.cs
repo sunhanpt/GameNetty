@@ -8,9 +8,13 @@ namespace CapybaraRebuild
 {
     public sealed partial class AdventureScreen
     {
+        /// <summary>结算界面美术的资源地址前缀。</summary>
         private const string AdventureVictoryArt="Reference/AdventureVictory/";
+        /// <summary>避免重复播放结算音效的状态。</summary>
         private Run lastResultSound;
 
+        /// <summary>展示冒险结算与奖励面板。</summary>
+        /// <param name="run">本次旅程的运行状态。</param>
         private void DrawAdventureResult(Run run)
         {
             // UIGameEventFinish uses a full-screen mask and center-relative offsets on its 1080x1920 canvas.
@@ -70,6 +74,9 @@ namespace CapybaraRebuild
                 new[]{title.rectTransform,chapter,daysLabel.rectTransform,days.rectTransform,record.rectTransform}));
         }
 
+        /// <summary>将结算奖励逐项绑定到界面。</summary>
+        /// <param name="result">已结算的操作结果。</param>
+        /// <param name="run">本次旅程的运行状态。</param>
         private List<RectTransform> DrawAdventureRewards(RectTransform result,Run run)
         {
             var rewards=new List<Reward>();
@@ -103,6 +110,16 @@ namespace CapybaraRebuild
             return prizes;
         }
 
+        /// <summary>播放结算面板的入场动画。</summary>
+        /// <param name="result">已结算的操作结果。</param>
+        /// <param name="spine">骨骼动画的姿态数据。</param>
+        /// <param name="rays">胜利界面光芒的显示节点。</param>
+        /// <param name="particles">本次效果的粒子集合或数量。</param>
+        /// <param name="light">当前采用的光照状态。</param>
+        /// <param name="band">当前阶段对应的队列区段。</param>
+        /// <param name="prizes">本次可发放的奖励集合。</param>
+        /// <param name="back">显示在后方的布局节点。</param>
+        /// <param name="labels">展示文字或对应的标签控件。</param>
         private IEnumerator AnimateAdventureResult(RectTransform result,ActorAnimationGraphic spine,RectTransform rays,
             Image[] particles,Image light,Image band,List<RectTransform> prizes,RectTransform back,RectTransform[] labels)
         {
@@ -146,6 +163,9 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>驱动胜利背景的光芒动画。</summary>
+        /// <param name="particles">本次效果的粒子集合或数量。</param>
+        /// <param name="elapsed">当前阶段已经过的时间。</param>
         private static void AnimateVictoryRays(Image[] particles,float elapsed)
         {
             float alpha=Mathf.Clamp01(elapsed/.3f);
@@ -169,16 +189,25 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>对结算动画进度做缓动插值。</summary>
+        /// <param name="progress">当前进度或对应的进度记录。</param>
         private static float VictoryEase(float progress)
         {
             float remaining=1-Mathf.Clamp01(progress);
             return 1-remaining*remaining;
         }
 
+        /// <summary>计算结算元素弹出的缩放值。</summary>
+        /// <param name="elapsed">当前阶段已经过的时间。</param>
+        /// <param name="peak">动画或变化的峰值。</param>
         private static float VictoryPop(float elapsed,float peak) => elapsed<.15f
             ?peak*VictoryEase(elapsed/.15f):Mathf.Lerp(peak,1,Mathf.Clamp01((elapsed-.15f)/.05f));
 
+        /// <summary>将结算布局尺寸转换为显示单位。</summary>
+        /// <param name="pixels">保存纹理颜色的像素缓冲。</param>
         private static float VictoryUnits(float pixels) => pixels*ReferenceWidth/1080f;
+        /// <summary>取得结算界面使用的字体。</summary>
+        /// <param name="pixels">保存纹理颜色的像素缓冲。</param>
         private static int VictoryFont(int pixels) => Mathf.RoundToInt(VictoryUnits(pixels));
 
     }

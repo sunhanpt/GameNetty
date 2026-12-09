@@ -13,21 +13,33 @@ namespace CapybaraRebuild
 {
     public static partial class GameAssets
     {
+        /// <summary>表示当前运行环境采用的资源准备与加载方式。</summary>
         private enum DeliveryMode { Local, Host, Web, WeixinRemote }
+        /// <summary>本次初始化选定的资源交付模式。</summary>
         private static DeliveryMode deliveryMode;
+        /// <summary>当前模式是否需要通过分发流程准备资源。</summary>
         internal static bool StreamsAssets => deliveryMode != DeliveryMode.Local;
+        /// <summary>当前模式是否预先保留异步加载句柄供界面同步读取。</summary>
         private static bool UsesAsyncAssetHandles => deliveryMode is DeliveryMode.Web or DeliveryMode.WeixinRemote;
+        /// <summary>当前模式是否可在进入营地后启动后台下载。</summary>
         internal static bool SupportsBackgroundDownloads => deliveryMode is DeliveryMode.Host or DeliveryMode.WeixinRemote;
 
+        /// <summary>复用正在进行的初始化，等待资源包可以接收请求。</summary>
         private static Task EnsureInitializedAsync() => Retryable(ref initialization, InitializeAsync);
 
 #if UNITY_EDITOR
+        /// <summary>编辑器本地包路径的偏好键。</summary>
         public const string EditorLocalPackageKey = "GameNetty.YooAsset.LocalPackageForPlay";
+        /// <summary>编辑器本地资源包测试开关的偏好键。</summary>
         private static string EditorLocalBundlesKey => $"GameNetty.YooAsset.UseLocalBundles:{Application.dataPath}";
+        /// <summary>编辑器上次验证过的资源包路径偏好键。</summary>
         private static string EditorLastLocalPackageKey => $"GameNetty.YooAsset.LastLocalBuild:{Application.dataPath}";
+        /// <summary>本次编辑器运行使用的本地包位置。</summary>
         private static string editorLocalPackage;
+        /// <summary>本次编辑器运行是否读取已构建的资源。</summary>
         private static bool editorUsesLocalBundles;
 
+        /// <summary>读取编辑器保存的本地资源包选择。</summary>
         private static void ReadEditorPackageSelection()
         {
             string playOnce = SessionState.GetString(EditorLocalPackageKey, string.Empty);
@@ -36,6 +48,7 @@ namespace CapybaraRebuild
             editorLocalPackage = string.IsNullOrEmpty(playOnce) ? EditorLastLocalPackage : playOnce;
         }
 
+        /// <summary>本地包在运行测试前必须能解析的地址。</summary>
         public static IEnumerable<string> EditorLocalRequiredLocations
         {
             get
@@ -50,18 +63,21 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>编辑器是否已启用本地资源包测试。</summary>
         public static bool EditorLocalBundlesEnabled
         {
             get => EditorPrefs.GetBool(EditorLocalBundlesKey, false);
             set => EditorPrefs.SetBool(EditorLocalBundlesKey, value);
         }
 
+        /// <summary>上次选择用于本地验证的资源包。</summary>
         public static string EditorLastLocalPackage
         {
             get => EditorPrefs.GetString(EditorLastLocalPackageKey, string.Empty);
             set => EditorPrefs.SetString(EditorLastLocalPackageKey, value);
         }
 
+        /// <summary>编辑器本地验证对应的构建目标。</summary>
         public static BuildTarget EditorHostTarget => Application.platform switch
         {
             RuntimePlatform.WindowsEditor => BuildTarget.StandaloneWindows64,
@@ -70,6 +86,7 @@ namespace CapybaraRebuild
             _ => BuildTarget.NoTarget
         };
 
+        /// <summary>进入运行模式前检查本地清单与必要资源。</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static async void CheckLocalManifestOnPlay()
         {
@@ -188,27 +205,42 @@ namespace CapybaraRebuild
         }
 
 #if UNITY_EDITOR && UNITY_WEBGL
+        /// <summary>将本地构建文件的位置转换为编辑器资源请求地址。</summary>
         private sealed class EditorBundleFiles : IRemoteServices
         {
+            /// <summary>构造主下载 URL 使用的根地址。</summary>
             private readonly Uri root;
 
+            /// <summary>将本地构建目录转换为读取 Bundle 使用的文件 URI。</summary>
+            /// <param name="directory">包含本地清单和 Bundle 的构建输出目录。</param>
             public EditorBundleFiles(string directory) =>
                 root = new Uri(Path.GetFullPath(directory) + Path.DirectorySeparatorChar);
 
+            /// <summary>根据文件名生成主站下载地址。</summary>
+            /// <param name="fileName">清单提供的文件名。</param>
             public string GetRemoteMainURL(string fileName) => new Uri(root, Uri.EscapeDataString(fileName)).AbsoluteUri;
+            /// <summary>根据文件名生成备用下载地址。</summary>
+            /// <param name="fileName">清单提供的文件名。</param>
             public string GetRemoteFallbackURL(string fileName) => GetRemoteMainURL(fileName);
         }
 #endif
 
+        /// <summary>按平台配置资源主站与备用站点。</summary>
         [Serializable]
         private sealed class DeliverySettings
         {
+            /// <summary>常规平台的 COS 资源根地址。</summary>
             public string cosRoot = "";
+            /// <summary>微信小游戏平台的 COS 资源根地址。</summary>
             public string weixinCosRoot = "";
+            /// <summary>COS 备用资源根地址。</summary>
             public string fallbackCosRoot = "";
+            /// <summary>CDN 主资源根地址。</summary>
             public string cdnRoot = "";
+            /// <summary>CDN 备用资源根地址。</summary>
             public string fallbackCdnRoot = "";
 
+            /// <summary>为当前平台构造主备资源地址解析器。</summary>
             public IRemoteServices CreateRemoteServices()
             {
                 string mainCosRoot = cosRoot;
@@ -224,20 +256,34 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>将清单文件名解析为当前平台的主备下载地址。</summary>
         private sealed class RemoteServices : IRemoteServices
         {
+            /// <summary>构造主下载 URL 使用的根地址。</summary>
             private readonly string root;
+            /// <summary>构造备用下载 URL 使用的根地址。</summary>
             private readonly string fallback;
 
+            /// <summary>保存下载请求使用的主地址与备用地址。</summary>
+            /// <param name="mainRoot">主下载根地址。</param>
+            /// <param name="fallbackRoot">备用下载根地址；未指定时沿用主地址。</param>
+            /// <param name="httpsOnly">是否要求资源根地址使用 HTTPS。</param>
             public RemoteServices(string mainRoot, string fallbackRoot, bool httpsOnly)
             {
                 root = ValidateRoot(mainRoot, httpsOnly);
                 fallback = string.IsNullOrWhiteSpace(fallbackRoot) ? root : ValidateRoot(fallbackRoot, httpsOnly);
             }
 
+            /// <summary>根据文件名生成主站下载地址。</summary>
+            /// <param name="fileName">清单提供的文件名。</param>
             public string GetRemoteMainURL(string fileName) => root + "/" + fileName;
+            /// <summary>根据文件名生成备用下载地址。</summary>
+            /// <param name="fileName">清单提供的文件名。</param>
             public string GetRemoteFallbackURL(string fileName) => fallback + "/" + fileName;
 
+            /// <summary>校验并规范化资源服务根地址。</summary>
+            /// <param name="value">当前操作需要读取或应用的值。</param>
+            /// <param name="httpsOnly">是否要求资源根地址使用 HTTPS。</param>
             private static string ValidateRoot(string value, bool httpsOnly)
             {
                 if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out Uri uri) ||

@@ -11,44 +11,79 @@ namespace CapybaraRebuild
 {
     public sealed partial class AdventureScreen
     {
+        /// <summary>日志正文颜色。</summary>
         private static readonly Color JournalText = Tint(0x282231);
+        /// <summary>日志次要说明的颜色。</summary>
         private static readonly Color JournalMuted = Tint(0xF1EAF8);
+        /// <summary>日志正向变化的强调色。</summary>
         private static readonly Color JournalGreen = Tint(0x28725D);
+        /// <summary>好运事件的强调色。</summary>
         private static readonly Color JournalLucky = Tint(0x24688D);
+        /// <summary>大吉事件的强调色。</summary>
         private static readonly Color JournalGreat = Tint(0xA25338);
+        /// <summary>警示文字的强调色。</summary>
         private static readonly Color JournalCoral = Tint(0xA1364A);
+        /// <summary>感悟条目的强调色。</summary>
         private static readonly Color JournalInsight = Tint(0x634D86);
+        /// <summary>判断正在跟随最新日志时允许的底部距离。</summary>
         private const float JournalBottomTolerance = 12;
+        /// <summary>运势条滚动的时长。</summary>
         private const float FortuneReelRollTime = 1.50f;
+        /// <summary>最终运势结果保持的时长。</summary>
         private const float FortuneReelHoldTime = .30f;
+        /// <summary>滚动及停留阶段的结束时刻。</summary>
         private const float FortuneReelEnd = FortuneReelRollTime + FortuneReelHoldTime;
+        /// <summary>日志文字使用的字体。</summary>
         private Font journalFont;
+        /// <summary>扫光、脉冲及公告效果复用的纹理。</summary>
         private Texture2D journalSweepTexture, journalPulseTexture, journalAnnouncementTexture;
+        /// <summary>日志中属性与事件符号对应的美术资源。</summary>
         private readonly Dictionary<JournalSymbol, Sprite> journalSymbols = new Dictionary<JournalSymbol, Sprite>();
+        /// <summary>日志展示使用的故事条目。</summary>
         private readonly List<(Text caption, LayoutElement layout, int footerHeight)> journalStories =
             new List<(Text caption, LayoutElement layout, int footerHeight)>();
+        /// <summary>当前界面正在显示的冒险记录。</summary>
         private Run journalRun;
+        /// <summary>已经展示到的日志序号。</summary>
         private int journalPresentedSerial;
+        /// <summary>上次绘制对应的旅途天数。</summary>
         private int journalRenderedDay;
+        /// <summary>上次绘制的玩法阶段。</summary>
         private Phase journalRenderedPhase;
+        /// <summary>日志视图已构建与自动跟随最新内容的标记。</summary>
         private bool journalViewBuilt, journalFollowLatest = true;
+        /// <summary>玩家是否手动滚动过日志。</summary>
         private bool journalScrollTouched;
+        /// <summary>玩家当前的日志阅读位置。</summary>
         private float journalReadOffset;
+        /// <summary>正在播放的日志入场演出。</summary>
         private Coroutine journalEntrance;
+        /// <summary>当前日志交互对应的动作。</summary>
         private Button journalAction;
+        /// <summary>运势印章的显示层。</summary>
         private RectTransform journalSealLayer;
+        /// <summary>奖励飞向属性栏时的显示层。</summary>
         private RectTransform journalTransferLayer;
+        /// <summary>日志演出前用于对比的角色数值。</summary>
         private JourneyStats? journalPreviousStats;
+        /// <summary>显示行进进度的填充图像。</summary>
         private Image journalTravelFill;
 
+        /// <summary>决定日志卡片的样式和入场演出。</summary>
         private enum JournalCardKind { Story, Setback, Fortune, GreatFortune, Victory, Skill }
+        /// <summary>日志中用来标记属性或事件的符号类型。</summary>
         private enum JournalSymbol { Warning, Fortune, GreatFortune, Victory, Skill, Experience, Gold, Attack, Defence, Health, Change }
 
+        /// <summary>记录日志演出时用于前后对比的一组角色属性。</summary>
         private struct JourneyStats
         {
+            /// <summary>快照中的等级、经验、升阶经验、生命上限、攻击和防御。</summary>
             public readonly int level, experience, nextExperience, maxHp, attack, defence;
+            /// <summary>快照中的当前生命。</summary>
             public int hp;
 
+            /// <summary>保存日志动画开始时的角色数值。</summary>
+            /// <param name="adventure">承载本局状态与规则的冒险实例。</param>
             public JourneyStats(Adventure adventure)
             {
                 var run = adventure.Run;
@@ -63,42 +98,75 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>一条日志从入场到明细展示所需的节点与计时。</summary>
         private sealed class JournalEntrance
         {
+            /// <summary>日志条目容器与主体内容。</summary>
             public RectTransform row, body;
+            /// <summary>条目中的警示文字节点。</summary>
             public Image warningLine;
+            /// <summary>控制该条详情或条目渐显的组件。</summary>
             public CanvasGroup group;
+            /// <summary>运势或事件徽章。</summary>
             public CanvasGroup badge;
+            /// <summary>参与滚动表现的故事内容。</summary>
             public Text rollingStory;
+            /// <summary>运势滚动容器。</summary>
             public RectTransform reel;
+            /// <summary>依次展示的运势候选条目。</summary>
             public Text[] reelEntries;
+            /// <summary>该日志逐项揭示的明细。</summary>
             public JournalDetail[] details;
+            /// <summary>日志卡片的展示类别。</summary>
             public JournalCardKind kind;
+            /// <summary>正在播放的印章效果。</summary>
             public JournalSealEffect effect;
+            /// <summary>本条日志的公告显示节点。</summary>
             public (CanvasGroup group, RectTransform label, RawImage glow, RectTransform[] glints) announcement;
+            /// <summary>演出开始时间与日志滚动的起点、终点和时长。</summary>
             public float startTime, scrollFrom, scrollTo, scrollDuration;
+            /// <summary>此卡片是否采用大吉表现。</summary>
             public bool Great => kind == JournalCardKind.GreatFortune;
+            /// <summary>此卡片是否采用感悟表现。</summary>
             public bool Insight => kind == JournalCardKind.Skill;
+            /// <summary>该条目是否需要展示印章。</summary>
             public bool HasSeal => Great || Insight || kind == JournalCardKind.Fortune;
+            /// <summary>徽章到位的时间。</summary>
             public float BadgeArrival => rollingStory != null ? FortuneReelEnd + .10f : Great ? .90f : .54f;
+            /// <summary>明细开始出现的时间。</summary>
             public float DetailStart => HasSeal ? BadgeArrival + .10f : .14f;
+            /// <summary>印章所用的符号。</summary>
             public JournalSymbol SealSymbol => Insight ? JournalSymbol.Skill : Great ? JournalSymbol.GreatFortune : JournalSymbol.Fortune;
+            /// <summary>印章发光表现使用的色值或样式。</summary>
             public Color SealLight => Insight ? Tint(0xB88AFC) : Great ? Tint(0xFF525C) : Tint(0x58BFFF);
         }
 
+        /// <summary>保存运势印章及扫光、脉冲等效果节点。</summary>
         private sealed class JournalSealEffect
         {
+            /// <summary>印章扫光、回声与脉冲的图形。</summary>
             public RawImage sweep, echo, pulse;
+            /// <summary>印章特效层与印章主体。</summary>
             public RectTransform layer, token;
+            /// <summary>印章主体的透明度控制。</summary>
             public CanvasGroup tokenOpacity;
         }
 
+        /// <summary>保存一项属性变化明细及其展示节点。</summary>
         private readonly struct JournalDetail
         {
+            /// <summary>控制该条详情或条目渐显的组件。</summary>
             public readonly CanvasGroup group;
+            /// <summary>明细中属性名称与变更值。</summary>
             public readonly string attribute, value;
+            /// <summary>该次属性变化是否为负向。</summary>
             public readonly bool negative;
 
+            /// <summary>记录日志条目的属性变化或技能说明。</summary>
+            /// <param name="group">当前条目的分组。</param>
+            /// <param name="attribute">需要查询或修改的属性。</param>
+            /// <param name="value">当前操作需要读取或应用的值。</param>
+            /// <param name="negative">是否按负向数值变化展示。</param>
             public JournalDetail(CanvasGroup group, string attribute, string value, bool negative)
             {
                 this.group = group;
@@ -108,16 +176,25 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>保存一次奖励从日志移动到属性栏的演出状态。</summary>
         private sealed class JournalTransfer
         {
+            /// <summary>奖励飞行的起点控件、目标控件及移动中的图形。</summary>
             public RectTransform source, target, visual;
+            /// <summary>飞行动画的起始位置。</summary>
             public Vector2 origin;
+            /// <summary>本次飞行开始的时间。</summary>
             public float start;
+            /// <summary>飞行动画对应的数值变化。</summary>
             public string value;
+            /// <summary>飞行元素的颜色。</summary>
             public Color color;
+            /// <summary>本次飞行是否已开始。</summary>
             public bool started;
         }
 
+        /// <summary>更新当前旅程的逐日日志。</summary>
+        /// <param name="run">本次旅程的运行状态。</param>
         private void DrawJourneyJournal(Run run)
         {
             var journal=LoadView("JourneyJournal",overlay);
@@ -133,6 +210,7 @@ namespace CapybaraRebuild
             UpdateJournal(run);
         }
 
+        /// <summary>保存玩家阅读日志时的滚动位置。</summary>
         private void SaveJournalScroll()
         {
             if (journalScroll == null) return;
@@ -149,14 +227,22 @@ namespace CapybaraRebuild
             journalReadOffset = Mathf.Max(0, journalScroll.content.anchoredPosition.y);
         }
 
+        /// <summary>判断阅读位置是否已经靠近日志末尾。</summary>
         private bool IsJournalAtLatest() => JournalExtent(journalScroll) -
             journalScroll.content.anchoredPosition.y <= JournalBottomTolerance;
 
+        /// <summary>计算当前日志可滚动的范围。</summary>
+        /// <param name="scroll">当前滚动控件或滚动状态。</param>
         private static float JournalExtent(ScrollRect scroll) => Mathf.Max(0, scroll.content.rect.height - scroll.viewport.rect.height);
 
+        /// <summary>将阅读位置移动到指定偏移。</summary>
+        /// <param name="scroll">当前滚动控件或滚动状态。</param>
+        /// <param name="offset">相对于基准位置的偏移。</param>
+        /// <param name="extent">可用的最大范围。</param>
         private static void SetJournalOffset(ScrollRect scroll, float offset, float extent) =>
             scroll.verticalNormalizedPosition = extent > 0 ? 1 - Mathf.Clamp01(offset / extent) : 0;
 
+        /// <summary>在跟随模式下将最新条目移入视野。</summary>
         private void FollowLatestJournal()
         {
             journalFollowLatest = true;
@@ -166,6 +252,8 @@ namespace CapybaraRebuild
             journalScroll.verticalNormalizedPosition = 0;
         }
 
+        /// <summary>更新日志条目及其进行中的演出。</summary>
+        /// <param name="run">本次旅程的运行状态。</param>
         private void UpdateJournal(Run run)
         {
             if (journalScroll == null) return;
@@ -245,6 +333,7 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>重新排列日志中的故事与详情节点。</summary>
         private void LayoutJournalStories()
         {
             var list = journalScroll.content;
@@ -255,11 +344,16 @@ namespace CapybaraRebuild
             LayoutRebuilder.ForceRebuildLayoutImmediate(list);
         }
 
+        /// <summary>筛选需要作为可见条目展示的日志消息。</summary>
+        /// <param name="message">要显示或返回的消息。</param>
         private static bool IsVisibleJournalMessage(string message) =>
             !string.IsNullOrEmpty(message) &&
             !message.StartsWith("回合 ", StringComparison.Ordinal) &&
             !message.StartsWith("抵达第", StringComparison.Ordinal);
 
+        /// <summary>插入按冒险天数分隔的标题。</summary>
+        /// <param name="list">承载或保存条目的列表。</param>
+        /// <param name="day">冒险天数或游戏日期。</param>
         private void DrawJournalDay(RectTransform list, int day)
         {
             var heading = Row(list, 32);
@@ -270,6 +364,14 @@ namespace CapybaraRebuild
             line.offsetMin = new Vector2(date.preferredWidth + 15, 0);
         }
 
+        /// <summary>将一条日志绑定到相应样式的卡片。</summary>
+        /// <param name="list">承载或保存条目的列表。</param>
+        /// <param name="message">要显示或返回的消息。</param>
+        /// <param name="fortune">本事件记录的运势。</param>
+        /// <param name="battle">本条日志需要展示的战斗奖励。</param>
+        /// <param name="details">需要依次展示的明细。</param>
+        /// <param name="reveal">是否播放揭示演出。</param>
+        /// <param name="mainEntry">当前页面的主入口。</param>
         private JournalEntrance DrawJournalCard(RectTransform list, string message, JournalFortune fortune, BattleReward battle,
             JournalModifier details = null, bool reveal = false, bool mainEntry = false)
         {
@@ -402,8 +504,11 @@ namespace CapybaraRebuild
             };
         }
 
+        /// <summary>截取用于数值过渡的角色属性。</summary>
         private JourneyStats ReadJournalStats() => new JourneyStats(game);
 
+        /// <summary>在界面显示指定时刻的属性值。</summary>
+        /// <param name="stats">本次使用的角色属性快照。</param>
         private void ShowJournalStats(JourneyStats stats)
         {
             displayedMaxHp = stats.maxHp;
@@ -416,6 +521,7 @@ namespace CapybaraRebuild
             defenceCaption.text = stats.defence.ToString();
         }
 
+        /// <summary>结束当前日志演出并同步最终显示状态。</summary>
         private void FinishJournalPresentation()
         {
             if (journalTransferLayer != null)
@@ -438,6 +544,8 @@ namespace CapybaraRebuild
             if (journalAction != null) journalAction.interactable = true;
         }
 
+        /// <summary>将日志中记录的属性变化转换为展示标签。</summary>
+        /// <param name="attributes">本次参与计算的属性集合。</param>
         private static IEnumerable<(string attribute, string label, string value, bool negative)> JournalModifierLabels(string attributes)
         {
             if (string.IsNullOrEmpty(attributes)) yield break;
@@ -464,6 +572,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>选择当前日志类型使用的强调色。</summary>
+        /// <param name="kind">决定本次处理分支的类别。</param>
         private static Color JournalAccent(JournalCardKind kind) => kind switch
         {
             JournalCardKind.Fortune => JournalLucky,
@@ -471,6 +581,8 @@ namespace CapybaraRebuild
             _ => JournalInsight
         };
 
+        /// <summary>获取属性条目使用的图标。</summary>
+        /// <param name="attribute">需要查询或修改的属性。</param>
         private static (JournalSymbol symbol, Color tint) JournalMetricSymbol(string attribute) => attribute switch
         {
             "Experience" => (JournalSymbol.Experience, Tint(0xBEE0F9)),
@@ -482,6 +594,14 @@ namespace CapybaraRebuild
             _ => (JournalSymbol.Change, Tint(0xE0D4E8))
         };
 
+        /// <summary>取得指定位置的旅途图标。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="symbol">需要显示的事件或属性符号。</param>
+        /// <param name="tint">叠加到图像或顶点的颜色。</param>
+        /// <param name="x">横向位置或偏移。</param>
+        /// <param name="y">纵向位置或偏移。</param>
+        /// <param name="size">目标元素的尺寸。</param>
+        /// <param name="offsetX">水平方向的偏移。</param>
         private RectTransform JourneySymbolAt(RectTransform parent, JournalSymbol symbol, Color tint,
             float x, float y, float size, float offsetX = 0)
         {
@@ -520,6 +640,7 @@ namespace CapybaraRebuild
             return icon;
         }
 
+        /// <summary>获取日志文字使用的字体。</summary>
         private Font JournalFont()
         {
             if (journalFont == null)
@@ -532,6 +653,10 @@ namespace CapybaraRebuild
             return journalFont;
         }
 
+        /// <summary>配置日志卡片的面板背景。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="tint">叠加到图像或顶点的颜色。</param>
+        /// <param name="bounds">用于定位或裁剪的边界。</param>
         private RectTransform RoundedJournalPanel(RectTransform parent, Color tint, (float left, float bottom, float right, float top) bounds)
         {
             var (left, bottom, right, top) = bounds;
@@ -541,6 +666,7 @@ namespace CapybaraRebuild
             return rect;
         }
 
+        /// <summary>释放日志展示持有的运行时资源。</summary>
         private void OnDestroy()
         {
             backgroundDownload?.CancelDownload();
@@ -554,6 +680,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>建立属性奖励从日志飞向状态栏的演出数据。</summary>
+        /// <param name="rows">待布局或播放的日志条目集合。</param>
         private List<JournalTransfer> BuildJournalTransfers(List<JournalEntrance> rows)
         {
             var transfers = new List<JournalTransfer>();
@@ -589,10 +717,18 @@ namespace CapybaraRebuild
             return transfers;
         }
 
+        /// <summary>奖励从日志移动到属性栏的时长。</summary>
         private const float JournalTransferDuration = .32f;
 
+        /// <summary>属性计数过渡的时长。</summary>
         private const float JournalCounterDuration = .26f;
 
+        /// <summary>推进奖励飞行动画并更新目标处的显示。</summary>
+        /// <param name="scroll">当前滚动控件或滚动状态。</param>
+        /// <param name="transfers">当前等待播放的奖励飞行记录。</param>
+        /// <param name="elapsed">当前阶段已经过的时间。</param>
+        /// <param name="before">变化之前的值。</param>
+        /// <param name="after">变化完成后的值。</param>
         private void AnimateJournalTransfers(ScrollRect scroll, List<JournalTransfer> transfers, float elapsed,
             JourneyStats before, JourneyStats after)
         {
@@ -641,8 +777,11 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>计算详情在日志演出中的出现延时。</summary>
+        /// <param name="index">目标条目在当前序列中的位置。</param>
         private static float JournalDetailDelay(int index) => Mathf.Min(.18f, index * .06f);
 
+        /// <summary>运势滚动过程中使用的预览条目。</summary>
         private static readonly string[] FortuneReelPreviews =
         {
             "远处的风声渐渐平息。", "路边留下了一串脚印。", "枝叶间闪过一点微光。",
@@ -653,6 +792,8 @@ namespace CapybaraRebuild
             "落日照亮了桥面。", "树根旁冒出几朵蘑菇。", "湿土上留着车辙。", "一根芦苇随风摇动。"
         };
 
+        /// <summary>生成用于展示运势结果的滚动内容。</summary>
+        /// <param name="entry">当前处理的条目。</param>
         private void CreateFortuneReel(JournalEntrance entry)
         {
             var story = entry.rollingStory;
@@ -671,6 +812,9 @@ namespace CapybaraRebuild
             AnimateFortuneReel(entry, 0);
         }
 
+        /// <summary>更新运势滚动过程并停在确定结果。</summary>
+        /// <param name="entry">当前处理的条目。</param>
+        /// <param name="time">当前动作的采样时间。</param>
         private static void AnimateFortuneReel(JournalEntrance entry, float time)
         {
             if (time >= FortuneReelRollTime)
@@ -686,6 +830,8 @@ namespace CapybaraRebuild
                 entry.reelEntries[i].rectTransform.anchoredPosition = Vector2.up * ((start - i) * step);
         }
 
+        /// <summary>建立当前事件的日志提示层。</summary>
+        /// <param name="entry">当前处理的条目。</param>
         private (CanvasGroup group, RectTransform label, RawImage glow, RectTransform[] glints) CreateJournalAnnouncement(JournalEntrance entry)
         {
             if (journalAnnouncementTexture == null)
@@ -709,6 +855,9 @@ namespace CapybaraRebuild
             return (group, label, glow, glints);
         }
 
+        /// <summary>推进日志提示的出现与消退动画。</summary>
+        /// <param name="entry">当前处理的条目。</param>
+        /// <param name="time">当前动作的采样时间。</param>
         private static void AnimateJournalAnnouncement(JournalEntrance entry, float time)
         {
             var (group, label, glow, glints) = entry.announcement;
@@ -731,6 +880,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>创建运势印章的演出元素。</summary>
+        /// <param name="entry">当前处理的条目。</param>
         private JournalSealEffect CreateJournalSealEffect(JournalEntrance entry)
         {
             if (journalSweepTexture == null)
@@ -764,6 +915,10 @@ namespace CapybaraRebuild
             return new JournalSealEffect { sweep = sweep, echo = echo, layer = layer, pulse = pulse, token = token, tokenOpacity = opacity };
         }
 
+        /// <summary>获取日志特效使用的纹理。</summary>
+        /// <param name="width">目标区域的宽度。</param>
+        /// <param name="height">目标区域的高度。</param>
+        /// <param name="coverage">目标图形覆盖的范围。</param>
         private static Texture2D JournalEffectTexture(int width, int height, Func<float, float, float> coverage)
         {
             var texture = new Texture2D(width, height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -776,6 +931,11 @@ namespace CapybaraRebuild
             return texture;
         }
 
+        /// <summary>将特效纹理绑定到界面图片。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="name">需要查找或展示的名称。</param>
+        /// <param name="texture">需要绘制或采样的纹理。</param>
+        /// <param name="fill">需要更新填充量的图形。</param>
         private RawImage JournalEffectImage(RectTransform parent, string name, Texture2D texture, bool fill)
         {
             var rect = InstantiateUi(fill ? "Widgets/JournalSweep" : "Widgets/JournalEffect", parent);
@@ -787,6 +947,13 @@ namespace CapybaraRebuild
             return image;
         }
 
+        /// <summary>更新印章扫光的位置和透明度。</summary>
+        /// <param name="image">要更新的图像控件。</param>
+        /// <param name="color">显示时采用的颜色。</param>
+        /// <param name="time">当前动作的采样时间。</param>
+        /// <param name="start">本次操作的起点。</param>
+        /// <param name="end">当前阶段的终点。</param>
+        /// <param name="intensity">效果强度。</param>
         private static void AnimateJournalSweep(RawImage image, Color color, float time, float start, float end, float intensity)
         {
             float progress = Mathf.InverseLerp(start, end, time);
@@ -795,6 +962,9 @@ namespace CapybaraRebuild
             image.color = color;
         }
 
+        /// <summary>推进印章入场及其附属特效。</summary>
+        /// <param name="entry">当前处理的条目。</param>
+        /// <param name="time">当前动作的采样时间。</param>
         private void AnimateJournalSeal(JournalEntrance entry, float time)
         {
             var effect = entry.effect;
@@ -825,6 +995,11 @@ namespace CapybaraRebuild
             effect.pulse.color = tint;
         }
 
+        /// <summary>计算新增条目出现时的滚动起点、终点与时长。</summary>
+        /// <param name="scroll">当前滚动控件或滚动状态。</param>
+        /// <param name="rows">待布局或播放的日志条目集合。</param>
+        /// <param name="offset">相对于基准位置的偏移。</param>
+        /// <param name="extent">可用的最大范围。</param>
         private static float PlanJournalScroll(ScrollRect scroll, List<JournalEntrance> rows, float offset, float extent)
         {
             float height = Mathf.Max(1, scroll.viewport.rect.height);
@@ -850,6 +1025,11 @@ namespace CapybaraRebuild
             return end;
         }
 
+        /// <summary>驱动日志演出及滚动的逐帧更新。</summary>
+        /// <param name="scroll">当前滚动控件或滚动状态。</param>
+        /// <param name="rows">待布局或播放的日志条目集合。</param>
+        /// <param name="start">本次操作的起点。</param>
+        /// <param name="extent">可用的最大范围。</param>
         private IEnumerator AnimateJournal(ScrollRect scroll, List<JournalEntrance> rows, float start, float extent)
         {
             float duration = PlanJournalScroll(scroll, rows, start, extent);
@@ -928,6 +1108,9 @@ namespace CapybaraRebuild
             FinishJournalPresentation();
         }
 
+        /// <summary>更新单条日志卡片的入场表现。</summary>
+        /// <param name="entry">当前处理的条目。</param>
+        /// <param name="time">当前动作的采样时间。</param>
         private void AnimateJournalEntry(JournalEntrance entry, float time)
         {
             float appear = Mathf.SmoothStep(0, 1, Mathf.Clamp01(time / .23f));

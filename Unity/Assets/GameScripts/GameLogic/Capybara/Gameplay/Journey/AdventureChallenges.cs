@@ -6,7 +6,9 @@ namespace CapybaraRebuild
 {
     public sealed partial class Adventure
     {
+        /// <summary>当前每日挑战是否满足结算条件。</summary>
         public bool CanSettleDaily => Run?.dailyLoop == true && Phase == Phase.Trail && Run.stage >= ActiveChallenge.rewardStage.Last();
+        /// <summary>根据当日进度结算每日挑战。</summary>
         public void SettleDaily()
         {
             if (!CanSettleDaily) return;
@@ -14,6 +16,8 @@ namespace CapybaraRebuild
             Commit();
         }
 
+        /// <summary>获取挑战入口的展示名称。</summary>
+        /// <param name="mode">玩法或运行模式。</param>
         public static string ChallengeName(int mode)
         {
             switch (mode)
@@ -29,10 +33,13 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>收集指定挑战入口可显示的关卡。</summary>
+        /// <param name="mode">玩法或运行模式。</param>
         public IEnumerable<Challenge> ChallengeChoices(int mode) =>
             ChallengeChoiceIds(mode).Select(id => challenges.GetByGroupAndId(mode, id));
 
         /// <summary>用挑战索引摘要和角色通关进度筛选可选 ID，让列表筛选先于完整波次解码。</summary>
+        /// <param name="mode">玩法或运行模式。</param>
         private IEnumerable<int> ChallengeChoiceIds(int mode)
         {
             if (mode == 3)
@@ -52,9 +59,14 @@ namespace CapybaraRebuild
                 .Select(c => c.Id);
         }
 
+        /// <summary>查询当前挑战线路的已保存进度。</summary>
+        /// <param name="mode">玩法或运行模式。</param>
+        /// <param name="track">挑战所属的线路。</param>
         private ChallengeProgress Progress(int mode, int track) =>
             Profile.challenges.FirstOrDefault(c => c.mode == mode && c.track == track);
 
+        /// <summary>计算当日剩余的副本挑战次数。</summary>
+        /// <param name="challenge">当前挑战关卡的配置。</param>
         public int RemainingDungeonTickets(Challenge challenge)
         {
             if (string.CompareOrdinal(DayKey, Profile.dungeonTicketDate) > 0) return challenge.ticketLimit;
@@ -62,11 +74,17 @@ namespace CapybaraRebuild
             return Math.Max(0, challenge.ticketLimit - used);
         }
 
+        /// <summary>检查挑战解锁条件及入场消耗。</summary>
+        /// <param name="challenge">当前挑战关卡的配置。</param>
         public bool CanStartChallenge(Challenge challenge) => Run == null && challenge != null &&
             Profile.highest >= challenge.unlock && Profile.stamina >= challenge.fee &&
             (challenge.ticketId == 0 || RemainingDungeonTickets(challenge) > 0) &&
             ChallengeChoiceIds(challenge.mode).Contains(challenge.id);
 
+        /// <summary>校验入场条件并启动挑战。</summary>
+        /// <param name="mode">玩法或运行模式。</param>
+        /// <param name="id">目标条目的标识。</param>
+        /// <param name="seed">用于复现随机序列的种子。</param>
         public bool StartChallenge(int mode, int id, int seed)
         {
             if (!challenges.TryGetValue((mode, id), out var challenge) || !CanStartChallenge(challenge)) return false;
@@ -86,6 +104,9 @@ namespace CapybaraRebuild
             return true;
         }
 
+        /// <summary>根据挑战配置建立本局状态。</summary>
+        /// <param name="challenge">当前挑战关卡的配置。</param>
+        /// <param name="seed">用于复现随机序列的种子。</param>
         private void BeginChallenge(Challenge challenge, int seed)
         {
             int mode = challenge.mode;
@@ -102,6 +123,8 @@ namespace CapybaraRebuild
             else if (mode >= 3) PrepareSkill(SkillOfferOrigin.Begin);
         }
 
+        /// <summary>用当前挑战配置准备战斗。</summary>
+        /// <param name="challenge">当前挑战关卡的配置。</param>
         private void StartChallengeBattle(Challenge challenge)
         {
             var wave = challenge.waves[Run.stage - 1];

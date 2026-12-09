@@ -9,10 +9,14 @@ namespace CapybaraRebuild
 {
     public sealed partial class AdventureScreen
     {
+        /// <summary>选技界面的资源地址前缀。</summary>
         private const string SkillUiPath="Reference/SkillUI/";
+        /// <summary>按资源键复用的界面图像。</summary>
         private readonly Dictionary<string,Sprite> uiSprites=new Dictionary<string,Sprite>();
+        /// <summary>技能界面使用的角色预览。</summary>
         private ActorAnimationGraphic heroPreview;
 
+        /// <summary>展示本轮可选择的技能。</summary>
         private void DrawSkills()
         {
             string view=game.Run.challengeOptionType switch
@@ -56,6 +60,9 @@ namespace CapybaraRebuild
             UiChild(shade,"Learned").GetComponent<Button>().onClick.AddListener(()=>OpenLearnedSkills(shade));
         }
 
+        /// <summary>展示挑战模式的选项。</summary>
+        /// <param name="screen">界面控制器或屏幕布局。</param>
+        /// <param name="option">命令的附加选项，含义由动作类型决定。</param>
         private void DrawChallengeChoice(RectTransform screen,int option)
         {
             bool box=option==3;
@@ -105,6 +112,10 @@ namespace CapybaraRebuild
             UiChild(choices,"Learned").GetComponent<Button>().onClick.AddListener(()=>OpenLearnedSkills(screen));
         }
 
+        /// <summary>绑定每张技能卡的图像、说明与点击操作。</summary>
+        /// <param name="slots">可使用的槽位集合。</param>
+        /// <param name="selectable">当前条目是否可供玩家选择。</param>
+        /// <param name="highest">已达到的最高进度。</param>
         private List<CanvasGroup> BindSkillCards(RectTransform slots,bool selectable,out int highest)
         {
             var choices=game.Run.choices;
@@ -120,6 +131,8 @@ namespace CapybaraRebuild
             return cards;
         }
 
+        /// <summary>为额外候选技能补充展示槽位。</summary>
+        /// <param name="slots">可使用的槽位集合。</param>
         private static void ExtendSkillSlots(RectTransform slots)
         {
             var last=(RectTransform)slots.GetChild(slots.childCount-1);
@@ -130,6 +143,11 @@ namespace CapybaraRebuild
             extra.anchorMax+=last.anchorMax-previous.anchorMax;
         }
 
+        /// <summary>开箱演出后展示可选奖励。</summary>
+        /// <param name="choices">本次可供选择的候选项。</param>
+        /// <param name="cards">需要填充的卡片集合。</param>
+        /// <param name="quality">条目的品质等级。</param>
+        /// <param name="duration">本次动作或效果的持续时间。</param>
         private static IEnumerator ShowBoxChoicesAfterOpening(RectTransform choices,List<CanvasGroup> cards,int quality,float duration)
         {
             yield return new WaitForSecondsRealtime(duration);
@@ -138,6 +156,8 @@ namespace CapybaraRebuild
             yield return RevealSkillChoices(choices,cards,quality);
         }
 
+        /// <summary>播放挑战选项的出现动画。</summary>
+        /// <param name="actor">参与此次演出的角色。</param>
         private static IEnumerator AnimateChallengeChoice(ActorAnimationGraphic actor)
         {
             float opening=actor.Duration("effect");
@@ -149,6 +169,10 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>绘制单张候选技能卡。</summary>
+        /// <param name="slot">装备、角色或界面元素的槽位。</param>
+        /// <param name="skill">本次结算或显示的技能。</param>
+        /// <param name="selectable">当前条目是否可供玩家选择。</param>
         private CanvasGroup DrawSkillChoice(RectTransform slot,Skill skill,bool selectable)
         {
             int quality=Mathf.Clamp(skill.quality,0,3);
@@ -190,6 +214,10 @@ namespace CapybaraRebuild
             return card.GetComponent<CanvasGroup>();
         }
 
+        /// <summary>按顺序揭示本轮技能选项。</summary>
+        /// <param name="screen">界面控制器或屏幕布局。</param>
+        /// <param name="cards">需要填充的卡片集合。</param>
+        /// <param name="quality">条目的品质等级。</param>
         private static IEnumerator RevealSkillChoices(RectTransform screen,List<CanvasGroup> cards,int quality)
         {
             const float duration=.15f;
@@ -214,6 +242,10 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>展示指定技能的图标与品质标记。</summary>
+        /// <param name="frame">需要显示或采样的帧。</param>
+        /// <param name="skill">本次结算或显示的技能。</param>
+        /// <param name="showLevel">是否显示等级。</param>
         private void DrawSkillIcon(RectTransform frame,Skill skill,bool showLevel)
         {
             var image=MountPart(frame, "SkillSelection/DrawSkillIcon/image").GetComponent<Image>();
@@ -227,6 +259,8 @@ namespace CapybaraRebuild
                 SetSkillSprite(MountPart(frame, "SkillSelection/DrawSkillIcon/Panel").GetComponent<Image>(),"Chrome/Upgrade");
         }
 
+        /// <summary>展示本局已经学习的技能。</summary>
+        /// <param name="selection">玩家选择的选项。</param>
         private void DrawLearnedSkills(RectTransform selection)
         {
             var shade=LoadView("LearnedSkills",selection);
@@ -262,6 +296,9 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>显示已学技能的等级星标。</summary>
+        /// <param name="frame">需要显示或采样的帧。</param>
+        /// <param name="skill">本次结算或显示的技能。</param>
         private void DrawLearnedStars(RectTransform frame,Skill skill)
         {
             int count=game.SkillGroupMaxLevel(skill.groupId);
@@ -275,6 +312,9 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>显示选中的已学技能详情。</summary>
+        /// <param name="learned">已学习的技能或学习状态。</param>
+        /// <param name="skill">本次结算或显示的技能。</param>
         private void DrawLearnedSkillInfo(RectTransform learned,Skill skill)
         {
             var shade=LoadView("SkillDetails",learned);
@@ -287,15 +327,27 @@ namespace CapybaraRebuild
             MountText(detail.rectTransform, "SkillSelection/DrawLearnedSkillInfo/Text", value: description??"");
         }
 
+        /// <summary>关闭技能详情或选择浮层。</summary>
+        /// <param name="layer">承载此次绘制的图层。</param>
         private void CloseSkillLayer(RectTransform layer)
         {
             layer.gameObject.SetActive(false);
             Destroy(layer.gameObject);
         }
 
+        /// <summary>将技能资源绑定到目标图片。</summary>
+        /// <param name="image">要更新的图像控件。</param>
+        /// <param name="key">用于定位条目的键。</param>
+        /// <param name="sliced">是否按九宫格方式拉伸图像。</param>
+        /// <param name="preserveAspect">缩放图像时是否保持原始宽高比。</param>
         private void SetSkillSprite(Image image,string key,bool sliced=false,bool preserveAspect=false) =>
             SetUiSprite(image,SkillUiPath+key,sliced,preserveAspect);
 
+        /// <summary>将界面 Sprite 绑定到目标控件。</summary>
+        /// <param name="image">要更新的图像控件。</param>
+        /// <param name="resourcePath">用于定位资源的路径。</param>
+        /// <param name="sliced">是否按九宫格方式拉伸图像。</param>
+        /// <param name="preserveAspect">缩放图像时是否保持原始宽高比。</param>
         private void SetUiSprite(Image image,string resourcePath,bool sliced=false,bool preserveAspect=false)
         {
             if(!uiSprites.TryGetValue(resourcePath,out var sprite))

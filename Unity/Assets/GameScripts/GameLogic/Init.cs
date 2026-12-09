@@ -3,13 +3,19 @@ using System;
 using System.Reflection;
 using UnityEngine;
 
+/// <summary>在首场景注册 ET 单例并把 Unity 帧循环接入 Fiber 调度。</summary>
 public class Init : MonoBehaviour
 {
+    /// <summary>启动事件完成后可供客户端业务访问的 ET 主场景。</summary>
     public static Scene Root { private set; get; }
     
+    /// <summary>在主场景初始化完毕时保留业务层可访问的场景引用。</summary>
     [Event(SceneType.Main)]
     public class OnAppStartInitFinish : AEvent<Scene, AppStartInitFinish>
     {
+        /// <summary>在主场景启动事件送达后保存可供客户端访问的 ET 根场景。</summary>
+        /// <param name="root">启动事件所属的 ET 主场景。</param>
+        /// <param name="args">ET 发布的应用启动完成事件。</param>
         protected override async ETTask Run(Scene root, AppStartInitFinish args)
         {
             await ETTask.CompletedTask;
@@ -20,11 +26,13 @@ public class Init : MonoBehaviour
         }
     }
 
+    /// <summary>从 Unity 启动回调调度客户端异步初始化。</summary>
     private void Start()
     {
         this.StartAsync().Coroutine();
     }
 
+    /// <summary>注册日志、时钟、Fiber 与业务程序集，再调用 ET.Entry.Start。</summary>
     private async ETTask StartAsync()
     {
         DontDestroyOnLoad(gameObject);
@@ -61,17 +69,20 @@ public class Init : MonoBehaviour
         start.Run();
     }
 
+    /// <summary>每帧先更新 ET 时钟，再执行 Fiber 常规更新。</summary>
     private void Update()
     {
         TimeInfo.Instance.Update();
         FiberManager.Instance.Update();
     }
 
+    /// <summary>在 Unity 帧末阶段驱动 Fiber 的延迟更新。</summary>
     private void LateUpdate()
     {
         FiberManager.Instance.LateUpdate();
     }
 
+    /// <summary>应用退出时释放 ET World。</summary>
     private void OnApplicationQuit()
     {
         World.Instance.Dispose();

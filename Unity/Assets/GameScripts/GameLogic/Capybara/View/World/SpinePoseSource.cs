@@ -7,16 +7,30 @@ using UnityEngine;
 
 namespace CapybaraRebuild
 {
+    /// <summary>解析并缓存骨骼数据，为表现层采样动画网格。</summary>
     internal sealed class SpinePoseSource
     {
+        /// <summary>跨实例共享的已解析骨骼数据。</summary>
         private static readonly Dictionary<string,(SkeletonData data,Vector2 size)> DataCache=
             new Dictionary<string,(SkeletonData,Vector2)>(StringComparer.Ordinal);
+        /// <summary>按名称查询的骨骼动画。</summary>
         private readonly Dictionary<string,Spine.Animation> clips;
+        /// <summary>当前实例用于姿态采样的骨架。</summary>
         private readonly Skeleton skeleton;
+        /// <summary>处理武器挂点的姿态绑定。</summary>
         private readonly SpineHeroSword sword;
+        /// <summary>裁剪骨骼附件网格的工具。</summary>
         private readonly SkeletonClipping clipper=new SkeletonClipping();
+        /// <summary>身体与武器两张图集页的像素宽高，用于将附件 UV 换算到拼接后的纹理坐标。</summary>
         private readonly Vector2 bodyPage, weaponPage;
 
+        /// <summary>创建骨骼姿态采样所需的运行时状态。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
+        /// <param name="path">要访问的文件或资源路径。</param>
+        /// <param name="initialSkin">初始使用的皮肤。</param>
+        /// <param name="effectClip">特效使用的动画片段。</param>
+        /// <param name="loopClip">循环阶段使用的动画片段。</param>
+        /// <param name="attackClip">攻击时选用的动画片段。</param>
         internal SpinePoseSource(string name,string path,string initialSkin=null,string effectClip=null,
             string loopClip=null,string attackClip=null)
         {
@@ -35,6 +49,7 @@ namespace CapybaraRebuild
             else if(!string.IsNullOrEmpty(initialSkin))
                 skeleton.SetSkin(data.FindSkin(initialSkin)??throw new InvalidDataException($"Missing Spine skin {initialSkin}: {path}"));
 
+            // 查询指定名称的骨骼动画。
             Spine.Animation Find(string clip) => data.FindAnimation(clip) ??
                 data.Animations.FirstOrDefault(a=>string.Equals(a.Name,clip,StringComparison.OrdinalIgnoreCase));
             if(effectClip!=null)
@@ -63,9 +78,16 @@ namespace CapybaraRebuild
                 throw new InvalidDataException($"Missing or empty Spine battle clip: {path}");
         }
 
+        /// <summary>查询指定动画片段的播放时长。</summary>
+        /// <param name="clip">需要查询或采样的动画片段。</param>
         internal float Duration(string clip) => clips[clip].Duration;
+        /// <summary>检查骨骼中是否具有指定名称的动画。</summary>
+        /// <param name="clip">需要查询或采样的动画片段。</param>
         internal bool HasClip(string clip) => clips.ContainsKey(clip);
 
+        /// <summary>计算骨骼显示区域。</summary>
+        /// <param name="clip">需要查询或采样的动画片段。</param>
+        /// <param name="time">当前动作的采样时间。</param>
         internal (float center,float ground,float width,float height) Bounds(string clip="idle",float time=0)
         {
             Apply(clip,time);
@@ -74,8 +96,15 @@ namespace CapybaraRebuild
             return (x+width*.5f,y,width,height);
         }
 
+        /// <summary>失效指定骨骼资源的缓存。</summary>
+        /// <param name="address">YooAsset 清单中的逻辑资源地址。</param>
         internal static void ForgetSkeleton(string address) => DataCache.Remove(address);
 
+        /// <summary>加载骨骼或其图集页供姿态采样使用。</summary>
+        /// <param name="path">要访问的文件或资源路径。</param>
+        /// <param name="skeleton">目录内的骨骼资源名，与 path 一起构成缓存键。</param>
+        /// <param name="atlas">该骨骼对应的图集描述资源名。</param>
+        /// <param name="size">输出图集页的像素宽高；命中缓存时与骨骼数据一同返回。</param>
         private static SkeletonData Load(string path,string skeleton,string atlas,out Vector2 size)
         {
             string key=path+skeleton;
@@ -104,6 +133,9 @@ namespace CapybaraRebuild
             return data;
         }
 
+        /// <summary>解析骨骼资源并构造可共享的数据。</summary>
+        /// <param name="atlas">显示资源所在的图集。</param>
+        /// <param name="stream">传递二进制内容的流。</param>
         private static SkeletonData Parse(Atlas atlas,Stream stream)
         {
             var data=new SkeletonBinary(new AtlasAttachmentLoader(atlas)).ReadSkeletonData(stream);
@@ -111,12 +143,21 @@ namespace CapybaraRebuild
             return data;
         }
 
+        /// <summary>供 Spine 解析图集页的空纹理加载器。姿态采样只需图集元数据，显示纹理由外层管理。</summary>
         private sealed class AtlasPages : TextureLoader
         {
+            /// <summary>接收 Spine 的页面加载通知，纹理继续由角色显示层持有。</summary>
+            /// <param name="page">正在解析的图集页元数据。</param>
+            /// <param name="path">图集中记录的纹理路径。</param>
             public void Load(AtlasPage page,string path) {}
+            /// <summary>接收 Spine 的卸载通知；此加载器没有创建需要释放的纹理。</summary>
+            /// <param name="obj">Spine 传回的页面渲染对象。</param>
             public void Unload(object obj) {}
         }
 
+        /// <summary>将指定动画应用到当前骨架。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
+        /// <param name="time">当前动作的采样时间。</param>
         private void Apply(string name,float time)
         {
             skeleton.SetToSetupPose();
@@ -124,6 +165,10 @@ namespace CapybaraRebuild
             skeleton.UpdateWorldTransform();
         }
 
+        /// <summary>采样指定时刻并更新骨骼网格。</summary>
+        /// <param name="name">需要查找或展示的名称。</param>
+        /// <param name="time">当前动作的采样时间。</param>
+        /// <param name="premultiply">是否按预乘透明度处理颜色。</param>
         internal ActorAnimationGraphic.Frame Evaluate(string name,float time,bool premultiply=false)
         {
             Apply(name,time);
@@ -169,6 +214,13 @@ namespace CapybaraRebuild
             clipper.ClipEnd();
             return new ActorAnimationGraphic.Frame(vertices.ToArray(),indices.ToArray());
 
+            // 追加骨骼附件的顶点与三角形。
+            // xy 为顶点平面坐标。
+            // uv 为顶点对应的纹理坐标。
+            // triangles 为网格三角形的顶点索引。
+            // tint 为叠加到图像或顶点的颜色。
+            // isWeapon 为此附件是否使用武器图集。
+            // blend 为混合方式或插值权重。
             void Append(float[] xy,float[] uv,int[] triangles,Color tint,bool isWeapon,BlendMode blend)
             {
                 if(tint.a<=0) return;

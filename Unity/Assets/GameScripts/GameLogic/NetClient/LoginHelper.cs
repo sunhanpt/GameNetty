@@ -1,7 +1,9 @@
 namespace ET
 {
+    /// <summary>在主逻辑与网络 Fiber 之间发起登录，并选择平台身份来源。</summary>
     public static class LoginHelper
     {
+        /// <summary>当前客户端是否应通过微信身份建立会话。</summary>
         public static bool UsesWechatAccount
         {
             get
@@ -15,6 +17,10 @@ namespace ET
             }
         }
 
+        /// <summary>通过客户端网络 Fiber 建立登录会话。</summary>
+        /// <param name="root">主 Fiber 所属的 ET 场景。</param>
+        /// <param name="account">用于登录的游戏账号。</param>
+        /// <param name="password">账号登录凭证。</param>
         public static async ETTask<(long PlayerId, ClientSenderComponent Sender)> Login(Scene root, string account, string password)
         {
             root.RemoveComponent<ClientSenderComponent>();

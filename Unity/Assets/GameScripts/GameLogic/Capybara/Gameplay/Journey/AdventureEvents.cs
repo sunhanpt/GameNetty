@@ -5,8 +5,10 @@ namespace CapybaraRebuild
 {
     public sealed partial class Adventure
     {
+        /// <summary>当前事件是否需要显示战斗提示。</summary>
         internal bool IsBattlePrompt => Phase == Phase.Event && Run.eventKind is >= 3 and <= 5 && !HasWheel;
 
+        /// <summary>设置当前事件使用的转盘及其奖励状态。</summary>
         private void SetWheel()
         {
             Run.wheelId = resources.TryGetValue(Run.resourceId, out var resource) ? resource.wheelId : 0;
@@ -19,6 +21,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>获取当前事件的显示名称。</summary>
+        /// <param name="kind">决定本次处理分支的类别。</param>
         public static string EventName(int kind)
         {
             switch (kind)
@@ -39,23 +43,33 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>本事件关联的转盘配置。</summary>
         public WheelDefinition Wheel => Phase == Phase.Event && ActiveChallenge == null && Run.wheelId != 0
             ? data.wheels?.FirstOrDefault(wheel => wheel.id == Run.wheelId) : null;
 
+        /// <summary>当前事件是否提供转盘。</summary>
         public bool HasWheel => Wheel != null;
+        /// <summary>旅途中购买补给的价格。</summary>
         internal int JourneySupplyPrice => JourneyBalance.SupplyPrice;
+        /// <summary>当前状态与资源是否满足补给购买条件。</summary>
         public bool CanBuyJourneySupplies => Phase == Phase.Event && Run.eventKind == 7 && Run.gold >= JourneySupplyPrice;
+        /// <summary>当前事件是否需要玩家选择。</summary>
         internal bool HasJourneyChoice => Phase == Phase.Event && Run.eventKind is 2 or 7 or 12;
+        /// <summary>旅途事件关联的模型配置。</summary>
         internal JourneyEventModels JourneyModels => data.journeyEventModels;
+        /// <summary>查找当前旅途事件对应的场景模型。</summary>
         internal JourneyModel CurrentJourneyModel()
         {
             if (Phase != Phase.Event || (!HasJourneyChoice && !HasWheel) || JourneyModels == null) return null;
             int id = Run.eventKind == 7 ? -7 : JourneyModels.bindings.FirstOrDefault(row => row.resourceId == Run.resourceId)?.modelId ?? 0;
             return id == 0 ? null : JourneyModels.models.FirstOrDefault(row => row.id == id);
         }
+        /// <summary>转盘事件的故事文案。</summary>
         public string WheelStory => resources.TryGetValue(Run.resourceId, out var resource) ? resource.wheelStory : null;
+        /// <summary>转盘交互的显示文字。</summary>
         public string WheelAction => resources.TryGetValue(Run.resourceId, out var resource) ? resource.wheelAction : null;
 
+        /// <summary>将事件推进到转盘交互阶段。</summary>
         public void OpenWheel()
         {
             if (!HasWheel || Run.wheelOpened) return;
@@ -63,6 +77,7 @@ namespace CapybaraRebuild
             Commit();
         }
 
+        /// <summary>结束本次转盘交互。</summary>
         public void SkipWheel()
         {
             if (!HasWheel || Run.pendingWheelRewardId != 0) return;
@@ -73,6 +88,7 @@ namespace CapybaraRebuild
             Commit();
         }
 
+        /// <summary>已确定的转盘奖励位置。</summary>
         public int WheelIndex
         {
             get
@@ -170,6 +186,8 @@ namespace CapybaraRebuild
             Commit();
         }
 
+        /// <summary>按事件类型推进旅程并结算相应效果。</summary>
+        /// <param name="choice">选中的候选项。</param>
         public void ResolveEvent(int choice)
         {
             if (Phase != Phase.Event || choice < 0 || choice > 1) return;

@@ -131,6 +131,7 @@ Require(legacyProgress.IsReplay(operation.ExpectedRevision, operation.CommandId,
     "Existing BSON progress remains compatible");
 Console.WriteLine("PASS BSON round trip, retry identity, lost response and legacy progress compatibility.");
 
+// 每执行一条命令就将存档与结果做一次 JSON 往返，再用还原的存档执行下一步，以覆盖真实的读档边界。
 AdventureResult Apply(JourneyAction action, int id = 0)
 {
     var result = game.Execute(new AdventureCommand(action, id), 0);
@@ -142,6 +143,7 @@ AdventureResult Apply(JourneyAction action, int id = 0)
     return AdventureCatalog.Read<AdventureResult>(AdventureCatalog.Write(result));
 }
 
+// 检查测试条件，失败时抛出包含原因的异常。
 static void Require(bool condition, string description)
 {
     if (!condition) throw new InvalidOperationException(description);

@@ -10,16 +10,27 @@ namespace CapybaraRebuild
 {
     public sealed partial class AdventureScreen
     {
+        /// <summary>当前会话采用的配置目录。</summary>
         private AdventureCatalog catalog;
+        /// <summary>界面展示的玩家名称。</summary>
         private string displayName = "冒险家";
+        /// <summary>与服务端同步修订号并重试命令的会话。</summary>
         private AdventureSession session;
+        /// <summary>退出冒险后返回上层的回调。</summary>
         private Action leaveAdventure;
+        /// <summary>界面是否仍需同步服务端状态。</summary>
         private bool syncRequired;
+        /// <summary>进入营地时收到的精简摘要。</summary>
         private ET.CampOverviewData campOverview;
+        /// <summary>恢复存档时应展示的阶段。</summary>
         private Phase resumePhase;
+        /// <summary>需要完整营地资料时使用的读取委托。</summary>
         private Func<Task<(Profile Profile, long Revision, long Day, Phase Resume)>> readCampProfile;
 
         /// <summary>用登录后的营地摘要准备首屏；地图和角色可以先使用所选章节及宠物绘制。</summary>
+        /// <param name="catalog">与当前会话版本匹配的配置目录。</param>
+        /// <param name="view">要更新的界面或显示实例。</param>
+        /// <param name="report">可选的进度回调，接收供界面展示的状态文字。</param>
         public static async Task<Adventure> PrepareCampEntryAsync(AdventureCatalog catalog, ET.CampOverviewData view,
             Action<string> report = null)
         {
@@ -31,6 +42,9 @@ namespace CapybaraRebuild
             return new Adventure(catalog.Data, new Save { profile = profile }, null);
         }
 
+        /// <summary>为即将显示的玩法界面准备所需资源。</summary>
+        /// <param name="adventure">承载本局状态与规则的冒险实例。</param>
+        /// <param name="report">可选的进度回调，接收供界面展示的状态文字。</param>
         private static async Task PrepareViewAsync(Adventure adventure, Action<string> report = null)
         {
             if (adventure.Phase == Phase.Camp) return;
@@ -54,6 +68,10 @@ namespace CapybaraRebuild
             await WorldView.PrepareAssetsAsync(adventure, report);
         }
 
+        /// <summary>收集本次选技需要的图像并等待加载。</summary>
+        /// <param name="adventure">承载本局状态与规则的冒险实例。</param>
+        /// <param name="learned">已学习的技能或学习状态。</param>
+        /// <param name="report">可选的进度回调，接收供界面展示的状态文字。</param>
         private static async Task PrepareSkillViewAsync(Adventure adventure, bool learned, Action<string> report = null)
         {
             await PrepareUiAsync(UiGroup.Skills, report);
@@ -80,6 +98,7 @@ namespace CapybaraRebuild
             }
             await PrepareAddressesAsync(addresses, report);
 
+            // 收集单个技能关联的展示资源地址。
             void AddSkillArt(int id)
             {
                 var skill = adventure.FindSkill(id);
@@ -90,6 +109,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>打开本局已学技能列表。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
         private void OpenLearnedSkills(RectTransform parent) =>
             OpenWithAssets(() => PrepareSkillViewAsync(game, learned: true), () =>
             {
@@ -97,6 +118,14 @@ namespace CapybaraRebuild
             });
 
         /// <summary>将营地首屏绑定到本次登录会话，并在支持的平台启动后台资源下载。</summary>
+        /// <param name="activeCatalog">当前会话已选定的配置目录。</param>
+        /// <param name="camp">当前营地摘要或场景状态。</param>
+        /// <param name="overview">登录后取得的营地摘要。</param>
+        /// <param name="snapshotRevision">响应快照对应的服务端修订号。</param>
+        /// <param name="readProfile">获取完整营地资料的委托。</param>
+        /// <param name="send">向服务端发送命令的委托。</param>
+        /// <param name="leave">离开冒险后的回调。</param>
+        /// <param name="playerName">玩家名称。</param>
         public void Bind(AdventureCatalog activeCatalog, Adventure camp, ET.CampOverviewData overview, long snapshotRevision,
             Func<Task<(Profile Profile, long Revision, long Day, Phase Resume)>> readProfile,
             Func<AdventureCommand, long, string, Task<AdventureReply>> send, Action leave, string playerName)
@@ -119,9 +148,11 @@ namespace CapybaraRebuild
                 StartCoroutine(DownloadCampBundles(camp));
         }
 
+        /// <summary>进入营地后负责分级下载的后台任务。</summary>
         private YooAsset.ResourceDownloaderOperation backgroundDownload;
 
         /// <summary>让营地先绘制一帧，随后按高、低优先级下载；前台操作需要资源时暂停接纳新的后台请求。</summary>
+        /// <param name="camp">当前营地摘要或场景状态。</param>
         private IEnumerator DownloadCampBundles(Adventure camp)
         {
             yield return null; // Let the interactive camp draw before querying the manifest.
@@ -153,6 +184,7 @@ namespace CapybaraRebuild
             backgroundDownload = null;
         }
 
+        /// <summary>是否有尚未结束、可以继续的冒险。</summary>
         private bool HasPendingJourney
         {
             get
@@ -179,6 +211,7 @@ namespace CapybaraRebuild
             world.Refresh(game);
         }
 
+        /// <summary>从已保存的旅程继续显示当前进度。</summary>
         private void ResumeJourney()
         {
             if (!HasPendingJourney) return;
@@ -204,6 +237,9 @@ namespace CapybaraRebuild
         }
 
         /// <summary>发送命令并准备回包对应的界面资源。两者都成功后才接纳快照，失败时保留重试入口。</summary>
+        /// <param name="command">一次冒险玩法命令及其输入。</param>
+        /// <param name="completed">成功接纳结果后执行的界面回调。</param>
+        /// <param name="onSuccess">结果成功并可展示时执行的回调。</param>
         private IEnumerator RunCommand(AdventureCommand command, Action<AdventureResult> completed, Action<AdventureResult> onSuccess = null)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -290,6 +326,7 @@ namespace CapybaraRebuild
             else Refresh(true);
         }
 
+        /// <summary>退出冒险并通知发起该界面的调用方。</summary>
         private void LeaveAdventure()
         {
             if (busy) return;

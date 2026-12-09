@@ -13,20 +13,33 @@ using UnityScene = UnityEngine.SceneManagement.Scene;
 /// <summary>登录场景的入口，负责账号交互、会话建立以及进入或退出冒险场景。</summary>
 public class LoginPanel : MonoBehaviour
 {
+    /// <summary>团结账号登录模式绑定的账号输入框。</summary>
     public InputField account;
+    /// <summary>触发进入游戏的按钮。</summary>
     public Button loginBtn;
     
+    /// <summary>展示资源准备进度或登录失败原因的文本。</summary>
     [SerializeField] private Text feedback;
+    /// <summary>账号输入区的标题。</summary>
     [SerializeField] private Text accountLabel;
+    /// <summary>登录按钮的文字。</summary>
     [SerializeField] private Text loginLabel;
+    /// <summary>正常进度提示使用的颜色。</summary>
     private static readonly Color FeedbackColor = new Color32(174, 200, 183, 255);
+    /// <summary>失败提示使用的颜色。</summary>
     private static readonly Color ErrorColor = new Color32(246, 159, 148, 255);
+    /// <summary>登录请求进行中时阻止重复提交。</summary>
     private bool loggingIn;
+    /// <summary>此次运行是否采用微信身份登录。</summary>
     private bool useWechatAccount;
+    /// <summary>登录面板所属的 Unity 场景。</summary>
     private UnityScene loginScene;
+    /// <summary>登录后持有的旅程场景句柄。</summary>
     private GameAssets.JourneyScene journeyScene;
+    /// <summary>切换场景时隐藏、返回登录时需要恢复的根对象。</summary>
     private GameObject[] hiddenRoots = Array.Empty<GameObject>();
 
+    /// <summary>绑定登录控件并按平台选择账号输入或微信登录。</summary>
     private void Start()
     {
         loginBtn.onClick.AddListener(() => LoginAsync().Coroutine());
@@ -47,6 +60,7 @@ public class LoginPanel : MonoBehaviour
         });
     }
 
+    /// <summary>进入微信小游戏后自动发起账号登录。</summary>
     private IEnumerator LoginWithWechatOnStart()
     {
         yield return new WaitUntil(() => Init.Root != null);
@@ -82,6 +96,7 @@ public class LoginPanel : MonoBehaviour
         EntityRef<ClientSenderComponent> loginSession = default;
         try
         {
+            // 将资源准备进度显示在登录面板。
             void ReportAssets(string status)
             {
                 if (this != null) feedback.text = status;
@@ -135,6 +150,11 @@ public class LoginPanel : MonoBehaviour
     }
 
     /// <summary>叠加加载冒险场景，绑定当前登录会话；加载或绑定失败时恢复登录场景。</summary>
+    /// <param name="catalog">与当前会话版本匹配的配置目录。</param>
+    /// <param name="camp">当前营地摘要或场景状态。</param>
+    /// <param name="overview">登录后取得的营地摘要。</param>
+    /// <param name="loginSession">办理登录阶段请求的会话。</param>
+    /// <param name="playerName">玩家名称。</param>
     private async Task OpenJourney(AdventureCatalog catalog, Adventure camp, (CampOverviewData View, long Revision) overview,
         EntityRef<ClientSenderComponent> loginSession, string playerName)
     {
@@ -164,6 +184,8 @@ public class LoginPanel : MonoBehaviour
         }
     }
 
+    /// <summary>退出冒险界面并清理对应场景。</summary>
+    /// <param name="loginSession">办理登录阶段请求的会话。</param>
     private async ETTask CloseJourney(EntityRef<ClientSenderComponent> loginSession)
     {
         try
@@ -177,6 +199,7 @@ public class LoginPanel : MonoBehaviour
         }
     }
 
+    /// <summary>恢复登录时隐藏的场景对象。</summary>
     private async Task RestoreLoginScene()
     {
         try
@@ -197,6 +220,7 @@ public class LoginPanel : MonoBehaviour
         }
     }
 
+    /// <summary>结束当前游戏界面并返回登录页。</summary>
     private void ReturnToLogin()
     {
         gameObject.SetActive(true);
@@ -205,12 +229,15 @@ public class LoginPanel : MonoBehaviour
             UnityEngine.EventSystems.EventSystem.current?.SetSelectedGameObject(account.gameObject);
     }
 
+    /// <summary>清除上一次登录提示。</summary>
     private void ResetFeedback()
     {
         feedback.color = FeedbackColor;
         feedback.text = useWechatAccount ? "使用同一微信账号可继续上次保存的冒险。" : "使用同一账号可继续上次保存的冒险。";
     }
 
+    /// <summary>用错误样式显示当前操作失败的原因。</summary>
+    /// <param name="text">要显示或格式化的文字。</param>
     private void ShowError(string text)
     {
         feedback.color = ErrorColor;

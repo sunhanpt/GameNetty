@@ -6,15 +6,22 @@ namespace CapybaraRebuild
 {
     public sealed partial class Adventure
     {
+        /// <summary>参与天赋培养的属性条目。</summary>
         internal static readonly string[] TalentAttributes = { "HPMax", "Attack", "Defence" };
+        /// <summary>培养阶段的配置。</summary>
         internal IReadOnlyList<Talent> TalentStages => data.talents;
+        /// <summary>天赋阶位配置。</summary>
         internal IReadOnlyList<TalentRank> TalentRanks => data.talentRanks;
+        /// <summary>各阶段的奖励节点。</summary>
         internal IReadOnlyList<TalentMilestone> TalentMilestones => data.talentMilestones;
+        /// <summary>当前培养进度所对应的配置。</summary>
         internal Talent CurrentTalent => FindTalent(out _);
 
+        /// <summary>是否已记录各天赋的单独等级。</summary>
         private bool HasIndividualTalentLevels => Profile.talentAttributeLevels?.Length == TalentAttributes.Length;
 
         /// <summary>将累计天赋等级映射到配置阶段，并返回阶段内等级；所有阶段完成时返回 null。</summary>
+        /// <param name="levelInStage">阶段内部的级别。</param>
         private Talent FindTalent(out int levelInStage)
         {
             levelInStage = Math.Max(0, Profile.talentLevel);
@@ -27,6 +34,7 @@ namespace CapybaraRebuild
         }
 
         /// <summary>读取当前阶段某项属性的等级。旧档只记录了共享等级，按当时的共同进度恢复。</summary>
+        /// <param name="attribute">需要查询或修改的属性。</param>
         internal int TalentAttributeLevel(int attribute)
         {
             var stage = FindTalent(out int shared);
@@ -36,6 +44,7 @@ namespace CapybaraRebuild
                 : shared;
         }
 
+        /// <summary>当前培养进度折算的经验。</summary>
         internal int TalentExperience
         {
             get
@@ -47,10 +56,13 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>当前等级培养一次的消耗。</summary>
         public int TalentCost => CurrentTalent?.cost ?? 0;
+        /// <summary>是否具备当前培养所需的资源与进度。</summary>
         public bool CanTrainTalent => Run == null && TalentCost > 0 && Profile.gold >= TalentCost;
 
         // Existing callers can keep training all attributes together while using a legacy save.
+        /// <summary>执行营地天赋培养并结算消耗。</summary>
         public bool TrainTalent()
         {
             if (!CanTrainTalent) return false;
@@ -69,6 +81,8 @@ namespace CapybaraRebuild
             return true;
         }
 
+        /// <summary>提升指定天赋属性的培养进度。</summary>
+        /// <param name="attribute">需要查询或修改的属性。</param>
         internal bool TrainTalentAttribute(int attribute)
         {
             if ((uint)attribute >= (uint)TalentAttributes.Length || !CanTrainTalent || !CampTalentUnlocked) return false;
@@ -93,6 +107,8 @@ namespace CapybaraRebuild
             return true;
         }
 
+        /// <summary>枚举天赋培养使用的配置条目。</summary>
+        /// <param name="milestone">当前要处理的进度节点。</param>
         internal static IEnumerable<Reward> TalentItems(TalentMilestone milestone)
         {
             if (milestone.kind != 1) yield break;
@@ -105,6 +121,9 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>发放天赋阶段奖励。</summary>
+        /// <param name="previousExperience">变化前的经验值。</param>
+        /// <param name="experience">当前处理的经验数值。</param>
         private void GrantTalentRewards(int previousExperience, int experience)
         {
             foreach (var milestone in TalentMilestones)
@@ -115,6 +134,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>将已培养天赋的加成计入角色属性。</summary>
+        /// <param name="result">已结算的操作结果。</param>
         private void AddTalentBonuses(Attributes result)
         {
             var current = FindTalent(out int shared);

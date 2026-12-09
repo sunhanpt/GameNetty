@@ -6,6 +6,7 @@ namespace CapybaraRebuild
 {
     public sealed partial class Adventure
     {
+        /// <summary>放弃本次冒险并进入结算。</summary>
         public void Abandon()
         {
             if (Run == null || Phase == Phase.Result) return;
@@ -59,6 +60,7 @@ namespace CapybaraRebuild
         }
 
         /// <summary>把金币、返还体力和其他掉落分别计入本局，供旅程结算使用。</summary>
+        /// <param name="reward">当前处理的奖励。</param>
         private void AddRunReward(Reward reward)
         {
             if (reward.id == 1) Run.milestoneGold += reward.count;
@@ -67,6 +69,7 @@ namespace CapybaraRebuild
         }
 
         /// <summary>将旅程转入结果阶段并登记结算。已进入结果阶段的旅程直接返回，防止重复结算。</summary>
+        /// <param name="won">本场或本局是否胜利。</param>
         private void End(bool won)
         {
             if (Phase == Phase.Result) return;
@@ -114,6 +117,7 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>结束本局并恢复营地状态。</summary>
         public void ReturnToCamp()
         {
             if (Phase != Phase.Result) return;
@@ -121,6 +125,11 @@ namespace CapybaraRebuild
             Commit();
         }
 
+        /// <summary>追加本次事件的文字、天数和运势；超出保留上限时同步裁剪关联记录。</summary>
+        /// <param name="entry">当前处理的条目。</param>
+        /// <param name="fortune">本事件记录的运势。</param>
+        /// <param name="attributes">本次参与计算的属性集合。</param>
+        /// <param name="skillName">用于展示的技能名称。</param>
         private void Record(string entry, JournalFortune fortune = JournalFortune.None, string attributes = null, string skillName = null)
         {
             Run.journal.Add(entry);

@@ -9,12 +9,15 @@ using UnityEngine;
 
 namespace GameScripts.GameLogic
 {
+    /// <summary>在网络 Fiber 内办理路由、身份验证与进服连接。</summary>
     [MessageHandler(SceneType.NetClient)]
     public class Main2NetClient_LoginHandler : MessageHandler<Scene, Main2NetClient_Login, NetClient2Main_Login>
     {
 #if UNITY_EDITOR
+        /// <summary>编辑器保存本地服务器选择的偏好键。</summary>
         private static string LocalServerPreferenceKey => $"GameNetty.UseLocalServer:{UnityEngine.Application.dataPath}";
 
+        /// <summary>本次登录是否使用本地路由入口。</summary>
         public static bool UseLocalServer
         {
             get => UnityEditor.EditorPrefs.GetBool(LocalServerPreferenceKey, false);
@@ -22,6 +25,10 @@ namespace GameScripts.GameLogic
         }
 #endif
 
+        /// <summary>在网络 Fiber 内执行登录并向主 Fiber 回填结果。</summary>
+        /// <param name="root">当前操作的根节点或根地址。</param>
+        /// <param name="request">本次处理的请求。</param>
+        /// <param name="response">需要填充的协议响应。</param>
         protected override async ETTask Run(Scene root, Main2NetClient_Login request, NetClient2Main_Login response)
         {
             root.RemoveComponent<RouterAddressComponent>();
@@ -102,6 +109,8 @@ namespace GameScripts.GameLogic
         }
 
 #if !UNITY_EDITOR && (MINIGAME_SUBPLATFORM_WEIXIN || TUANJIE_WEIXINMINIGAME || WEIXINMINIGAME)
+        /// <summary>向微信申请本次登录使用的临时凭证。</summary>
+        /// <param name="root">当前操作的根节点或根地址。</param>
         private static async ETTask<string> RequestWechatCode(Scene root)
         {
             var result = new TaskCompletionSource<string>();
@@ -128,6 +137,9 @@ namespace GameScripts.GameLogic
             return await result.Task;
         }
 
+        /// <summary>超时后结束仍在等待的微信凭证请求。</summary>
+        /// <param name="root">当前操作的根节点或根地址。</param>
+        /// <param name="result">与微信 SDK 回调共享的凭证任务。10 秒后仍未完成则尝试返回 null。</param>
         private static async ETTask ExpireWechatCodeRequest(Scene root, TaskCompletionSource<string> result)
         {
             await root.GetComponent<TimerComponent>().WaitAsync(10000);
@@ -135,6 +147,10 @@ namespace GameScripts.GameLogic
         }
 #endif
 
+        /// <summary>根据路由信息建立登录所需的连接。</summary>
+        /// <param name="netWs">网络 Fiber 用于 WebSocket 连接的组件。</param>
+        /// <param name="router">用来取得服务端入口的路由。</param>
+        /// <param name="innerAddress">服务端内部通信地址。</param>
         private static Session CreateLoginSession(NetWSComponent netWs, RouterAddressComponent router, IPEndPoint innerAddress)
         {
             string webSocketUrl = router.GetLoginWebSocketUrl(innerAddress.Port);
@@ -145,6 +161,7 @@ namespace GameScripts.GameLogic
             return netWs.Create(address, webSocketUrl);
         }
 
+        /// <summary>解析当前运行环境使用的路由主机。</summary>
         internal static string GetRouterHost()
         {
 #if UNITY_EDITOR
@@ -158,6 +175,8 @@ namespace GameScripts.GameLogic
             return string.IsNullOrEmpty(configuredHost) ? IPAddress.Loopback.ToString() : configuredHost;
         }
 
+        /// <summary>等待 WebSocket 进入可用状态。</summary>
+        /// <param name="root">当前操作的根节点或根地址。</param>
         private static async ETTask WaitWebsocketAsync(Scene root)
         {
             await root.GetComponent<TimerComponent>().WaitAsync(300);

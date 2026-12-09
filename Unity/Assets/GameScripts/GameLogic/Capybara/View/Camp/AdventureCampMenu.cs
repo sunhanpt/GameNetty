@@ -8,7 +8,9 @@ namespace CapybaraRebuild
     public sealed partial class AdventureScreen
     {
 
+        /// <summary>营地界面美术资源的地址前缀。</summary>
         private const string CampArtPath="Reference/CampMenu/";
+        /// <summary>营地页签的排列顺序。</summary>
         private static readonly (string label,string icon)[] CampTabs=
         {
             ("商店","tab_icon_shop"),
@@ -18,11 +20,17 @@ namespace CapybaraRebuild
             ("宝箱","tab_icon_chest")
         };
 
+        /// <summary>当前选中的营地页面。</summary>
         private CampPage campPage=CampPage.Adventure;
+        /// <summary>当前营地导航容器。</summary>
         private RectTransform campMenu;
+        /// <summary>营地入口解锁提示。</summary>
         private RectTransform campUnlockNotice;
+        /// <summary>更多功能、奖励与玩家资料面板的显示状态。</summary>
         private bool campMore, campRewards, campProfile;
 
+        /// <summary>更新营地顶部玩家资料与资源余额。</summary>
+        /// <param name="camp">当前营地摘要或场景状态。</param>
         private void DrawPlayerHud(bool camp)
         {
             var header=InstantiateUi("Widgets/PlayerHud",overlay);
@@ -46,10 +54,12 @@ namespace CapybaraRebuild
             BindCampCurrency(UiChild(currencies,"Gold"),game.Profile.gold.ToString(),camp?OpenCampShop:null);
         }
 
+        /// <summary>打开玩家档案面板。</summary>
         private void OpenCampProfile() => OpenWithAssets(
             () => PrepareAddressesAsync(new[] { "UI/Views/PlayerProfile" }),
             () => { campProfile=true; Refresh(); });
 
+        /// <summary>将玩家资料绑定到档案面板。</summary>
         private void DrawCampProfile()
         {
             var panel=Modal("PlayerProfile");
@@ -63,6 +73,10 @@ namespace CapybaraRebuild
             UiChild(panel,"Back to login").GetComponent<Button>().onClick.AddListener(LeaveAdventure);
         }
 
+        /// <summary>刷新顶部栏对应货币的数值和操作。</summary>
+        /// <param name="currency">支付使用的货币或道具标识。</param>
+        /// <param name="value">当前操作需要读取或应用的值。</param>
+        /// <param name="action">本次要处理的动作。</param>
         private void BindCampCurrency(RectTransform currency,string value,System.Action action)
         {
             var plate=UiChild(currency,"Plate");
@@ -82,8 +96,11 @@ namespace CapybaraRebuild
             UiChild(currency,"Plus").gameObject.SetActive(false);
         }
 
+        /// <summary>切换到营地商店。</summary>
         private void OpenCampShop()=>SelectCampPage(CampPage.Shop,CampLockMessage(CampPage.Shop));
 
+        /// <summary>更新营地主页的冒险入口。</summary>
+        /// <param name="chapter">对应的冒险章节。</param>
         private void DrawCampAdventure(Chapter chapter)
         {
             MountText(overlay, "CampMenu/DrawCampAdventure/CampLabel", value: $"{chapter.id}.{chapter.name}");
@@ -122,6 +139,9 @@ namespace CapybaraRebuild
             MountText(overlay, "CampMenu/DrawCampAdventure/CampLabel 4", value: $"x{chapter.stamina}");
         }
 
+        /// <summary>绑定营地快捷入口的图像、提示和点击行为。</summary>
+        /// <param name="button">需要绑定的按钮控件。</param>
+        /// <param name="challenges">可供查询的挑战关卡。</param>
         private void BindCampShortcut(RectTransform button,bool challenges)
         {
             button.GetComponent<Image>().pixelsPerUnitMultiplier=OutputWidth/portrait.sizeDelta.x;
@@ -144,6 +164,8 @@ namespace CapybaraRebuild
             }));
         }
 
+        /// <summary>显示章节进度可获得的奖励。</summary>
+        /// <param name="chapter">对应的冒险章节。</param>
         private void DrawCampChapterRewards(Chapter chapter)
         {
             var page=LoadView("ChapterRewards",overlay);
@@ -170,6 +192,7 @@ namespace CapybaraRebuild
             MountSprite(page, "CampMenu/DrawCampChapterRewards/btn_back");
         }
 
+        /// <summary>随可用区域调整营地菜单布局。</summary>
         private void ResizeCampMenu()
         {
             if(campMenu==null) return;
@@ -178,6 +201,7 @@ namespace CapybaraRebuild
             campMenu.sizeDelta=menuSize;
         }
 
+        /// <summary>更新底部页签与当前选中项。</summary>
         private void DrawCampMenu()
         {
             campMenu=InstantiateUi("Widgets/CampNavigation",overlay);
@@ -215,6 +239,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>获取营地入口尚未解锁时的提示。</summary>
+        /// <param name="page">当前展示的页面。</param>
         private string CampLockMessage(CampPage page)
         {
             bool locked = campOverview == null ? game.CampTabLocked(page) : (campOverview.LockedTabs & (1 << (int)page)) != 0;
@@ -232,11 +258,16 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>判断当前入口是否显示提醒标记。</summary>
+        /// <param name="page">当前展示的页面。</param>
         private bool CampBadgeVisible(CampPage page)
         {
             return campOverview == null ? game.CampTabBadge(page) : (campOverview.BadgeTabs & (1 << (int)page)) != 0;
         }
 
+        /// <summary>处理玩家切换营地页签的操作。</summary>
+        /// <param name="page">当前展示的页面。</param>
+        /// <param name="lockMessage">入口尚未解锁时显示的提示。</param>
         private void SelectCampPage(CampPage page,string lockMessage)
         {
             if(busy) return;
@@ -262,6 +293,8 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>显示指定的营地页面。</summary>
+        /// <param name="page">当前展示的页面。</param>
         private void ShowCampPage(CampPage page)
         {
             campMore=false;
@@ -275,6 +308,7 @@ namespace CapybaraRebuild
             Refresh();
         }
 
+        /// <summary>将当前营地页签分派给对应页面绘制逻辑。</summary>
         private void DrawCampPage()
         {
             if(campPage==CampPage.Shop) { DrawEquipmentShop(); return; }

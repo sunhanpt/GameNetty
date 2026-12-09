@@ -84,11 +84,14 @@ Write("landprofiles", land);
 Write("adventureindex", index.ToArray());
 Console.WriteLine($"Adventure config: index {index.Length:N0} B, gameplay {gameplay.Length:N0} B, challenges {challenges.Length:N0} B.");
 
+// 在写出索引前验证技能、效果和作用目标之间的引用关系。
 void ValidateSkills()
 {
+    // 查找技能步骤引用的效果，引用无效时报告来源。
     BattleEffectDefinition GetEffect(int id, string owner) => effects.TryGetValue(id, out var value)
         ? value : throw new InvalidDataException($"{owner} refers to missing battle effect {id}.");
 
+    // 检查战斗规则引用的效果是否具有要求的类型。
     void RequireKind(int id, BattleEffect kind, string field)
     {
         if (GetEffect(id, field).Kind != kind)
@@ -119,6 +122,7 @@ void ValidateSkills()
     }
 }
 
+// 将打表结果写成二进制资源；内容相同时保留现有文件。
 void Write(string name, byte[] bytes)
 {
     string path = Path.Combine(destination, name + ".bytes");
@@ -126,6 +130,7 @@ void Write(string name, byte[] bytes)
     File.WriteAllBytes(path, bytes);
 }
 
+// type 决定如何推进 input 的读指针。调用前后的字节位置之差就是这一行在正文中的长度。
 static Func<object> CreateReader(Type type, ByteBuf input)
 {
     if (type == typeof(string)) return () => input.ReadString();

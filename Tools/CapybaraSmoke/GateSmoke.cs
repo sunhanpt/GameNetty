@@ -5,8 +5,11 @@ using CapybaraRebuild;
 using ET;
 using MemoryPack;
 
+/// <summary>使用独立测试会话验证本地 Gate 上的登录、读档和命令重试。</summary>
 internal static class GateSmoke
 {
+    /// <summary>对本地路由执行登录、存档和命令并发检查。</summary>
+    /// <param name="router">用来取得服务端入口的路由。</param>
     public static async Task Run(Uri router)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -93,6 +96,7 @@ internal static class GateSmoke
         }
         Console.WriteLine("PASS Stable player ID, reconnect, concurrent turntable and battle commands, and settlement.");
 
+        // 经 Realm 获取进服信息，建立新的 Gate 测试连接。
         async Task<ClientWebSocket> Login()
         {
             using var realm = new ClientWebSocket();
@@ -120,11 +124,13 @@ internal static class GateSmoke
             }
         }
 
+        // 读取测试玩家的营地首页摘要。
         Task<G2C_CampOverview> Overview(ClientWebSocket gate, string version) =>
             Exchange<C2G_CampOverview, G2C_CampOverview>(gate,
                 new C2G_CampOverview { RpcId = ++rpcId, CatalogVersion = version },
                 CapybaraMessage.C2G_CampOverview, CapybaraMessage.G2C_CampOverview, cancellation);
 
+        // 创建带预期修订号的冒险测试请求。
         C2G_CapybaraAdventure Request(JourneyAction action, long revision, int id = 0) => new()
         {
             RpcId = ++rpcId,
@@ -135,10 +141,12 @@ internal static class GateSmoke
             Id = id
         };
 
+        // 向测试 Gate 发送冒险请求。
         Task<G2C_CapybaraAdventure> Call(ClientWebSocket gate, C2G_CapybaraAdventure request) =>
             Exchange<C2G_CapybaraAdventure, G2C_CapybaraAdventure>(gate, request,
                 CapybaraMessage.C2G_CapybaraAdventure, CapybaraMessage.G2C_CapybaraAdventure, cancellation);
 
+        // 提交操作并取得后续检查所用的新快照。
         async Task<G2C_CapybaraAdventure> Apply(ClientWebSocket gate, JourneyAction action, G2C_CapybaraAdventure state, int id = 0)
         {
             var response = await Call(gate, Request(action, state.Revision, id));
@@ -146,6 +154,7 @@ internal static class GateSmoke
             return response;
         }
 
+        // 连续推进测试冒险，直到快照满足指定条件。
         async Task<G2C_CapybaraAdventure> AdvanceUntil(ClientWebSocket gate, G2C_CapybaraAdventure head, Func<Adventure, bool> done)
         {
             for (int step = 0; step < 25; step++)
@@ -163,6 +172,7 @@ internal static class GateSmoke
             throw new InvalidOperationException("Journey checkpoint not reached.");
         }
 
+        // 对同一修订号发起竞争请求，检查命令的并发处理结果。
         async Task<G2C_CapybaraAdventure> Race(ClientWebSocket gate, JourneyAction action, long revision, int id = 0)
         {
             var left = Request(action, revision, id);
@@ -193,8 +203,16 @@ internal static class GateSmoke
         }
     }
 
+    /// <summary>从冒险响应的快照正文还原存档。</summary>
+    /// <param name="response">需要填充的协议响应。</param>
     private static Save Read(G2C_CapybaraAdventure response) => AdventureCatalog.Read<Save>(response.StateJson);
 
+    /// <summary>写入一条带协议号的请求，再读取并解码预期类型的响应。</summary>
+    /// <param name="socket">本次读写使用的测试 WebSocket。</param>
+    /// <param name="request">本次处理的请求。</param>
+    /// <param name="opcode">协议消息号。</param>
+    /// <param name="responseOpcode">预期接收的响应协议号。</param>
+    /// <param name="cancellation">控制异步操作取消的信号。</param>
     private static async Task<TResponse> Exchange<TRequest, TResponse>(ClientWebSocket socket, TRequest request,
         ushort opcode, ushort responseOpcode, CancellationToken cancellation) where TRequest : IRequest where TResponse : IResponse
     {
@@ -204,6 +222,11 @@ internal static class GateSmoke
         return response;
     }
 
+    /// <summary>向测试 WebSocket 写入带有协议号的请求。</summary>
+    /// <param name="socket">本次读写使用的测试 WebSocket。</param>
+    /// <param name="request">本次处理的请求。</param>
+    /// <param name="opcode">协议消息号。</param>
+    /// <param name="cancellation">控制异步操作取消的信号。</param>
     private static Task Write<T>(ClientWebSocket socket, T request, ushort opcode, CancellationToken cancellation)
     {
         var body = MemoryPackSerializer.Serialize(request);
@@ -213,6 +236,10 @@ internal static class GateSmoke
         return socket.SendAsync(new ArraySegment<byte>(packet), WebSocketMessageType.Binary, true, cancellation);
     }
 
+    /// <summary>接收并校验指定协议号的服务端响应。</summary>
+    /// <param name="socket">本次读写使用的测试 WebSocket。</param>
+    /// <param name="opcode">协议消息号。</param>
+    /// <param name="cancellation">控制异步操作取消的信号。</param>
     private static async Task<T> Receive<T>(ClientWebSocket socket, ushort opcode, CancellationToken cancellation)
     {
         using var packet = new MemoryStream();
@@ -231,6 +258,9 @@ internal static class GateSmoke
         return MemoryPackSerializer.Deserialize<T>(bytes.AsSpan(sizeof(ushort)));
     }
 
+    /// <summary>条件不满足时抛出带检查项名称的冒烟测试异常。</summary>
+    /// <param name="condition">预期为真的检查条件。</param>
+    /// <param name="description">断言失败时输出的说明。</param>
     private static void Require(bool condition, string description)
     {
         if (!condition) throw new InvalidOperationException(description);

@@ -9,20 +9,31 @@ namespace CapybaraRebuild
 {
     public sealed partial class AdventureScreen
     {
+        /// <summary>统计面板的底色。</summary>
         private static readonly Color StatisticsPaper=Tint(0xFAF1DD);
+        /// <summary>统计面板的次要文字色。</summary>
         private static readonly Color StatisticsMuted=Tint(0xA4BDBB);
+        /// <summary>伤害指标的强调色。</summary>
         private static readonly Color StatisticsDamage=Tint(0xFFB65F);
+        /// <summary>恢复指标的强调色。</summary>
         private static readonly Color StatisticsRecovery=Tint(0x7DE0BC);
+        /// <summary>界面当前展示的统计快照。</summary>
         private List<BattleStatistic> displayedBattleStatistics;
+        /// <summary>当前伤害统计弹窗。</summary>
         private RectTransform damageStatisticsPopup;
+        /// <summary>识别当前统计演出的运行标记。</summary>
         private Run damageStatisticsRun;
 
+        /// <summary>挂载伤害统计入口。</summary>
+        /// <param name="parent">实例化或布局时使用的父节点。</param>
+        /// <param name="result">已结算的操作结果。</param>
         private void AddDamageStatisticsEntry(RectTransform parent,bool result)
         {
             var button=InstantiateUi(result?"Widgets/DamageResultEntry":"Widgets/DamageJourneyEntry",parent);
             button.GetComponent<Button>().onClick.AddListener(DrawDamageStatistics);
         }
 
+        /// <summary>创建当前战斗的统计面板。</summary>
         private void DrawDamageStatistics()
         {
             if(damageStatisticsPopup!=null || game.Run==null) return;
@@ -61,6 +72,8 @@ namespace CapybaraRebuild
             bool recovery=false;
             BattleStatistic[] last=null;
 
+            // 刷新所选分类的统计行。
+            // resetScroll 为是否将列表阅读位置复位。
             void UpdateRows(bool resetScroll)
             {
                 var stats=displayedBattleStatistics??damageStatisticsRun.battleStatistics;
@@ -82,6 +95,8 @@ namespace CapybaraRebuild
                 scroll.verticalNormalizedPosition=position;
             }
 
+            // 切换伤害或恢复统计。
+            // showRecovery 为是否切换到恢复量统计。
             void SelectTab(bool showRecovery)
             {
                 recovery=showRecovery;
@@ -101,6 +116,7 @@ namespace CapybaraRebuild
             StartCoroutine(RefreshDamageStatistics(shade,()=>UpdateRows(false)));
         }
 
+        /// <summary>关闭统计弹窗。</summary>
         private void CloseDamageStatistics()
         {
             if(damageStatisticsPopup!=null) CloseSkillLayer(damageStatisticsPopup);
@@ -108,6 +124,7 @@ namespace CapybaraRebuild
             damageStatisticsRun=null;
         }
 
+        /// <summary>更新统计层的可见性和显示状态。</summary>
         private void UpdateDamageStatisticsLayer()
         {
             if(damageStatisticsPopup==null) return;
@@ -115,6 +132,8 @@ namespace CapybaraRebuild
             else damageStatisticsPopup.SetAsLastSibling();
         }
 
+        /// <summary>播放统计面板的展示动画。</summary>
+        /// <param name="content">当前界面承载的内容。</param>
         private static IEnumerator AnimateDamageStatistics(RectTransform content)
         {
             var group=content.GetComponent<CanvasGroup>();
@@ -131,6 +150,9 @@ namespace CapybaraRebuild
             content.anchoredPosition=Vector2.zero;
         }
 
+        /// <summary>按最新回合数据更新统计结果。</summary>
+        /// <param name="popup">当前打开的弹窗。</param>
+        /// <param name="refresh">是否刷新或需要触发的刷新操作。</param>
         private IEnumerator RefreshDamageStatistics(RectTransform popup,System.Action refresh)
         {
             while(popup!=null && popup.gameObject.activeInHierarchy)
@@ -140,6 +162,10 @@ namespace CapybaraRebuild
             }
         }
 
+        /// <summary>显示单项累计值及相对占比。</summary>
+        /// <param name="list">承载或保存条目的列表。</param>
+        /// <param name="statistic">当前显示的一条战斗统计。</param>
+        /// <param name="maximum">用于归一化或限制结果的最大值。</param>
         private void DrawDamageStatisticRow(RectTransform list,BattleStatistic statistic,long maximum)
         {
             var row=MountPart(list, "DamageStatistics/DrawDamageStatisticRow/row");
@@ -155,6 +181,8 @@ namespace CapybaraRebuild
             MountText(row, "DamageStatistics/DrawDamageStatisticRow/JournalCaption 2", value: statistic.RelativePercent(maximum)+"%", color: accent, selectedFont: JournalFont());
         }
 
+        /// <summary>获取统计条目的显示名称。</summary>
+        /// <param name="row">单项累计统计记录。</param>
         private string StatisticsName(BattleStatistic row) => game.BattleSkillName(row.skillId) ?? row.kind switch
         {
             CombatActionKind.Attack=>"普通攻击",CombatActionKind.Counter=>"反击",
@@ -164,6 +192,8 @@ namespace CapybaraRebuild
             _=>"技能"
         };
 
+        /// <summary>格式化统计数值。</summary>
+        /// <param name="value">当前操作需要读取或应用的值。</param>
         private static string FormatStatistic(decimal value)
         {
             if(value<1000) return value.ToString("0",CultureInfo.InvariantCulture);
