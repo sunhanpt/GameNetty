@@ -1,15 +1,5 @@
 {
   "dependencies": {
-    "cn.tuanjie.wx-uploader": {
-      "version": "0.1.4",
-      "depth": 0,
-      "source": "registry",
-      "dependencies": {
-        "com.unity.nuget.mono-cecil": "1.10.1",
-        "com.unity.nuget.newtonsoft-json": "3.2.1"
-      },
-      "url": "https://packages.tuanjie.cn"
-    },
     "com.cysharp.memorypack": {
       "version": "https://gitee.com/game-for-all_0/MemoryPack.git?path=src/MemoryPack.Unity/Assets/Plugins/MemoryPack",
       "depth": 0,
@@ -87,13 +77,6 @@
     "com.unity.mathematics": {
       "version": "1.2.6",
       "depth": 0,
-      "source": "registry",
-      "dependencies": {},
-      "url": "https://packages.tuanjie.cn"
-    },
-    "com.unity.nuget.mono-cecil": {
-      "version": "1.11.4",
-      "depth": 1,
       "source": "registry",
       "dependencies": {},
       "url": "https://packages.tuanjie.cn"
