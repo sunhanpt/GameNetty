@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 1001}
   - component: {fileID: 1002}
   - component: {fileID: 1003}
+  - component: {fileID: 1262}
   m_Layer: 5
   m_Name: "Retreat"
   m_TagString: Untagged
@@ -853,3 +854,30 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 1001, guid: 683dcfeaa874edb853a349ed568160fa, type: 3}
   m_PrefabInstance: {fileID: 1260}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &1262
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b0e2288d7414ffd9c5119ff98c47e41, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  resumeButton: {fileID: 1100}
+  retreatButton: {fileID: 1164}
+  loginButton: {fileID: 1263}
+  gmButton: {fileID: 1228}
+--- !u!114 &1263 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1004, guid: 683dcfeaa874edb853a349ed568160fa, type: 3}
+  m_PrefabInstance: {fileID: 1260}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:

@@ -29,7 +29,7 @@ namespace CapybaraRebuild
                 return UiGroup.Result;
             return name switch
             {
-                "Camp" or "CampMenu" or "PlayerHud" or "CampCurrencies" or "CampNavigation" or "CampShortcuts" or "CampTab" or
+                "UiHost" or "Camp" or "CampMenu" or "PlayerHud" or "CampCurrencies" or "CampNavigation" or "CampShortcuts" or "CampTab" or
                 "CampTabActive" or "CampUnlockNotice" or "World" or "WorldView" or "SeaRaft" or "Art" or "Rect" or
                 "Panel" or "ListAction" or "ListLabel" or "ListRow" or "LoadError" or "SaveError" or "SaveRecovery" => UiGroup.Camp,
                 "ChapterPicker" or "ChallengePicker" or "ChapterMilestones" or "ChapterSweep" or "ChapterStart" or

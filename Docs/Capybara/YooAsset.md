@@ -1,6 +1,6 @@
 # GameNetty 资源管理与热更
 
-版本清单、资源选择和缓存实现见 [YooAsset 版本资源选择与增量更新](../YooAssetVersionAndIncrementalUpdate.md)。
+版本清单、资源选择和缓存实现见 [YooAsset 版本资源选择与增量更新](YooAssetVersionAndIncrementalUpdate.md)。
 
 客户端使用 YooAsset 2.3.16 的 GameNetty 资源包。资源地址使用相对 Assets/HotUpdate 的路径，省略扩展名，例如 UI/Views/Camp、Audio/Steps 和 Scenes/Adventure。保留资源的 .meta，可以在移动文件后继续使用场景和预制体中的 GUID 引用。
 

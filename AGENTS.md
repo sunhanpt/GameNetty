@@ -7,6 +7,8 @@
 
 ## UI 开发规则
 
+- UGUI 负责渲染、布局与输入。页面、弹窗、提示和返回导航统一接入场景的 `UiHost`。跨场景表现从主 Fiber 根场景的 `UiManagerComponent` 取得当前可用宿主。冒险视图通过 `AdventureViewId` 定位 Prefab，状态刷新后需要恢复的详情使用宿主路由。接入方式见 [UI 架构](Docs/Capybara/UiArchitecture.md)。
+
 - 新增或修改 UI 时，固定界面、布局、样式和控件层级使用 Prefab。能在 Prefab 中配置的内容不得在代码中写死或在运行时拼装。
 - 优先复用已有 Prefab。多个界面共用的按钮、列表项和状态栏等控件提取为共享 Prefab。
 - 代码负责实例化 Prefab、绑定数据、处理交互和切换状态。动态列表按数据实例化条目 Prefab。

@@ -1,0 +1,6 @@
+{
+    "name": "GameNetty.UiNavigation.Tests",
+    "references": ["Capybara.Game", "UnityEngine.UI"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false
+}

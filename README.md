@@ -1,6 +1,6 @@
 # GameNetty
 
-[卡皮巴拉工程目录导航](Docs/Capybara/ProjectLayout.md)按功能列出客户端、服务端、策划表、Prefab 和构建工具的位置。
+[卡皮巴拉工程目录导航](Docs/Capybara/ProjectLayout.md)按功能列出客户端、服务端、策划表、Prefab 和构建工具的位置。页面宿主、全局管理器和业务界面的入口见 [UI 架构](Docs/Capybara/UiArchitecture.md)。
 
 [![UnityVersion](https://img.shields.io/badge/Unity%20Ver-2019.4.12++-blue.svg?style=flat-square)](https://github.com/ALEXTANGXIAO/GameNetty)
 [![License](https://img.shields.io/github/license/ALEXTANGXIAO/GameNetty)](https://github.com/ALEXTANGXIAO/GameNetty)
@@ -25,11 +25,11 @@
 
 3.完成、直接运行Server。
 
-本地联调使用 `Start Server(Single Process).bat` 和 Unity 的 `Assets/Scenes/main.unity`。客户端的本机 Router 地址设置见 [登录流程](Docs/登录流程.md)。
+本地联调使用 `Start Server(Single Process).bat` 和 Unity 的 `Assets/Scenes/main.unity`。客户端的本机 Router 地址设置见 [登录流程](Docs/ET/登录流程.md)。
 
 团结客户端的资源分组、构建菜单及 CDN 热更流程见 [YooAsset 资源管理](Docs/Capybara/YooAsset.md)。
 
-当前重写以 `D:\REA\CapybaraGo-Unity` 为源项目，采用 GameNetty 的客户端和服务端框架。[重写目标](Docs/迁移计划.md)
+当前重写以 `D:\REA\CapybaraGo-Unity` 为源项目，采用 GameNetty 的客户端和服务端框架。[重写目标](Docs/Capybara/迁移计划.md)
 
 本地联调前先启动 MongoDB。Gate 按当前区的 `StartZoneConfig` 连接数据库，通过 `PlayerIdentity` 保存账号与玩家 ID 的对应关系，再按玩家 ID 读取 `CapybaraProgress`。已有账号首次登录新版时，从历史 `AdventureProgress` 集合只读迁入玩家 ID，继续读取原有存档。
 

@@ -23,6 +23,11 @@ if (args is ["--server", var address] && Uri.TryCreate(address, UriKind.Absolute
     }
     return;
 }
+if (args is ["--client-session"])
+{
+    await ClientSessionSmoke.Run();
+    return;
+}
 if (args is ["--catalog"])
 {
     CatalogSmoke.Run(AdventureCatalog.Server.Data);
@@ -34,7 +39,7 @@ if (args is ["--enemy-rigs", var resources])
     return;
 }
 if (args.Length != 0)
-    throw new ArgumentException("Usage: CapybaraSmoke [--catalog | --enemy-rigs RESOURCE_DIRECTORY | --server http://127.0.0.1:30300/]");
+    throw new ArgumentException("Usage: CapybaraSmoke [--client-session | --catalog | --enemy-rigs RESOURCE_DIRECTORY | --server http://127.0.0.1:30300/]");
 
 var catalog = AdventureCatalog.Server;
 Require(catalog.Data.chapters.Length == 300 && catalog.Data.challenges.Length == 6889, "Embedded chapter and challenge catalogs");

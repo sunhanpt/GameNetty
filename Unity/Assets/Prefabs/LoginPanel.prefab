@@ -92,6 +92,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   account: {fileID: 1312490161}
   loginBtn: {fileID: 1326691122}
+  hostPrefab: {fileID: 1002, guid: a951654e12b64f6ca2f7e7500ea71287, type: 3}
   feedback: {fileID: 1073}
   accountLabel: {fileID: 1043}
   loginLabel: {fileID: 2135046262}
