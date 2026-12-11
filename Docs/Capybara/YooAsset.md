@@ -61,6 +61,15 @@
 
 命令行构建使用团结编辑器的 -executeMethod GameNetty.Editor.GameNettyAssetBuild.Build。可通过环境变量 GAMENETTY_ASSET_VERSION 指定版本，默认使用 UTC 时间生成版本号。
 
+## 微信资源 CDN
+
+微信包在 `GameAssetDelivery.json` 中使用 `weixinCdnRoot` 指定主下载目录，当前为 `https://cdn.pixeltiger.cn/gamenetty/WeixinMiniGame`。`weixinCosRoot` 用于备用下载和 COS 发布。需要恢复直连 COS 时，清空 `weixinCdnRoot` 并重新导出小游戏。登录域名由 `GameNettyRouterHost.txt` 单独管理。
+
+1. 在腾讯云 CDN 添加资源域名，选择北京的 COS 桶 `gamecapibala-1435959426` 为源站。从桶根回源，使请求中的 `/gamenetty/WeixinMiniGame/` 与对象键一致。保留当前热更前缀的读取策略。
+2. 为资源域名配置 HTTPS 证书，在 DNS 添加 CDN 控制台分配的 CNAME。为 `/gamenetty/WeixinMiniGame/GameNetty.version` 设置不缓存，使用内容哈希命名的 Bundle 可以长时间缓存。
+3. 比较 CDN 与 COS 上同一路径的 `GameNetty.version` 正文，确认是相同版本号，再下载该版清单和其中一个 Bundle。微信后台的 request 和 downloadFile 合法域名均加入 CDN 和备用 COS 域名。
+4. 验证成功后填写 `weixinCdnRoot` 并重新导出小游戏。真机首次下载或更新资源时，在 Network 面板核对资源请求的主机名。
+
 ## 腾讯云 COS 直连
 
 微信小游戏的 HTTPS 资源目录已写入 [GameAssetDelivery.json](../../Unity/Assets/Resources/GameAssetDelivery.json)。每个平台使用独立目录。可按需填写提供相同资源的 fallbackCosRoot。
@@ -68,6 +77,7 @@
 ~~~json
 {
   "cosRoot": "",
+  "weixinCdnRoot": "https://cdn.pixeltiger.cn/gamenetty/WeixinMiniGame",
   "weixinCosRoot": "https://gamecapibala-1435959426.cos.ap-beijing.myqcloud.com/gamenetty/WeixinMiniGame",
   "fallbackCosRoot": ""
 }

@@ -233,6 +233,8 @@ namespace CapybaraRebuild
             public string cosRoot = "";
             /// <summary>微信小游戏平台的 COS 资源根地址。</summary>
             public string weixinCosRoot = "";
+            /// <summary>微信小游戏的 HTTPS CDN 下载目录，留空时沿用 COS；发布工具始终使用 COS 地址。</summary>
+            public string weixinCdnRoot = "";
             /// <summary>COS 备用资源根地址。</summary>
             public string fallbackCosRoot = "";
             /// <summary>CDN 主资源根地址。</summary>
@@ -247,6 +249,8 @@ namespace CapybaraRebuild
 #if MINIGAME_SUBPLATFORM_WEIXIN || TUANJIE_WEIXINMINIGAME
                 if (!string.IsNullOrWhiteSpace(weixinCosRoot))
                     mainCosRoot = weixinCosRoot;
+                if (!string.IsNullOrWhiteSpace(weixinCdnRoot))
+                    return new RemoteServices(weixinCdnRoot, mainCosRoot, httpsOnly: true);
 #endif
                 if (!string.IsNullOrWhiteSpace(mainCosRoot))
                     return new RemoteServices(mainCosRoot, fallbackCosRoot, httpsOnly: true);

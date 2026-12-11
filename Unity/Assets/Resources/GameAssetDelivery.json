@@ -1,5 +1,6 @@
 {
   "cosRoot": "",
+  "weixinCdnRoot": "https://cdn.pixeltiger.cn/gamenetty/WeixinMiniGame",
   "weixinCosRoot": "https://gamecapibala-1435959426.cos.ap-beijing.myqcloud.com/gamenetty/WeixinMiniGame",
   "fallbackCosRoot": ""
 }
