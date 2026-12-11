@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     network_mode: host
     environment:
-      GAMENETTY_DOMAIN: ${GAMENETTY_DOMAIN:?Set GAMENETTY_DOMAIN to the WeChat login hostname}
+      GAMENETTY_DOMAIN: ${GAMENETTY_DOMAIN:-game.pixeltiger.cn}
     volumes:
       - ./docker/Caddyfile.wechat:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
