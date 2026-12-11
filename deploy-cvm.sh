@@ -17,7 +17,11 @@ if [[ ! -f "$compose_file" ]]; then
     exit 1
 fi
 
-compose=(docker compose -f "$compose_file")
+compose=(docker compose)
+if [[ -f "$project_dir/.env" ]]; then
+    compose+=(--env-file "$project_dir/.env")
+fi
+compose+=(-f "$compose_file")
 configured_keys=$("${compose[@]}" config --environment | cut -d= -f1)
 previous_container=$("${compose[@]}" ps --all --quiet server)
 
